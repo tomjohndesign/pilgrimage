@@ -103,8 +103,9 @@
 - **Link Paper frames wherever they are used.** UI work in this repo is
   designed in Paper (https://app.paper.design). Whenever a Paper frame is
   created for a screen or component, include a link to that frame in every
-  place the work lands: the PR description, the commit message, and a
-  `@see` line in the doc comment of the component it describes. A frame link
+  place the work lands: the PR description, the commit message, the PR's note
+  in the shared context folder, and a `@see` line in the doc comment of the
+  component it describes. A frame link
   looks like `https://app.paper.design/file/<file-id>/<page-id>`; the game UI
   lives on the "UI" page of the "Creative cloud" file. Agents
   read Paper frames through the Paper MCP server, never by scraping the web
@@ -114,3 +115,25 @@
   `claude mcp add paper --transport http http://127.0.0.1:29979/mcp --scope user`
   or install the `paper-desktop` plugin from the `paper-design/agent-plugins`
   marketplace.
+
+- **Keep all project context in the shared Obsidian folder.** Durable context
+  for Pilgrimage lives in Tom's Obsidian vault at
+  `~/Library/CloudStorage/GoogleDrive-*/My Drive/Obsidian/Global Context/Pilgrimage`
+  (resolve the glob; only one Google Drive account has this folder). Read its
+  root note, `Pilgrimage.md`, before non-trivial work; it explains how the
+  folder is organised and how notes are written. Write back anything a future
+  agent would need: Tom's decisions, research, external integrations, build and
+  test quirks, debugging recipes. Put it in the matching subfolder
+  (`Background/`, `Research/`, `External Integrations/`, `Build Process/`) and
+  update an existing note rather than adding a duplicate. Do not leave it only
+  in a chat, a workspace's `.context/` folder (lost when the workspace is
+  archived) or one harness's private memory. **Every pull request gets a note**
+  in `Pull Requests/`, named `PR <number> - <title>` from
+  `Templates/PR note template.md`, created when the PR is opened: the PR link
+  and branch, links to every Paper frame used, a brief description of what
+  changed and why, and notes on decisions and follow-ups. Add the merge date and
+  release version after it merges, and list it in `Pull Requests/Pull Requests.md`.
+  The repo remains the source of truth for code and rules; notes summarise and
+  link to repo files instead of copying them. The repository is public: never
+  write the vault's absolute path (it contains an account email) or any
+  secret into the repo or the vault.
