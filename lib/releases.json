@@ -1,7 +1,13 @@
 {
-  "lastProcessedCommit": "db3782a28242fa5ce44e57b5704f5ddcd0678b2e",
-  "releaseCount": 272,
+  "lastProcessedCommit": "457e7fed3adecdbb2664f168f1e3e3c7f88ea738",
+  "releaseCount": 273,
   "releases": [
+    {
+      "version": "0.0.287",
+      "title": "Release 0.0.287",
+      "summary": "Keep project context and a note per PR in the shared Obsidian folder (#307)",
+      "commit": "457e7fed3adecdbb2664f168f1e3e3c7f88ea738"
+    },
     {
       "version": "0.0.286",
       "title": "Release 0.0.286",
