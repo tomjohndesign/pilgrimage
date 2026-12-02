@@ -1,7 +1,13 @@
 {
-  "lastProcessedCommit": "457e7fed3adecdbb2664f168f1e3e3c7f88ea738",
-  "releaseCount": 273,
+  "lastProcessedCommit": "437cccd277683102ae7de3f1626c1f684660476d",
+  "releaseCount": 274,
   "releases": [
+    {
+      "version": "0.0.288",
+      "title": "Release 0.0.288",
+      "summary": "Beggars leave their company and travel alone (#309)",
+      "commit": "437cccd277683102ae7de3f1626c1f684660476d"
+    },
     {
       "version": "0.0.287",
       "title": "Release 0.0.287",
