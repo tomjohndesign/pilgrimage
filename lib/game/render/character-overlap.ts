@@ -2,7 +2,7 @@ import * as THREE from "three"
 import type { CharacterBatchEntry } from "./character-batch"
 import { overlapBiases, type OverlapParticipant } from "./overlap-order"
 import { spriteFrameBounds } from "./sprite-frame-bounds"
-import { sortRailDistance, sortRailId } from "./sort-rail"
+import { sortRailDistance, sortRailFootprint, sortRailId } from "./sort-rail"
 import { isWorldVisible } from "./visibility"
 
 const uv = new THREE.Vector4()
@@ -37,7 +37,8 @@ export function characterOverlapBounds(entry: CharacterBatchEntry, camera: THREE
   const order = sortRailId(entry.id, entry.railPart)
   const heading = anchor.userData.heading ?? Math.atan2(logical[8], logical[10])
   return { left, right, bottom, top, near, far, order,
-    distance: sortRailDistance(logical, view, heading, order, entry.railSeat, ground) }
+    distance: sortRailDistance(logical, view, heading, order, entry.railSeat, ground),
+    footprint: sortRailFootprint(logical, view, heading, entry.railSeat, entry.railReach, ground) }
 }
 
 /** Resolve custom shaders, selected figures and batches in the same order. */

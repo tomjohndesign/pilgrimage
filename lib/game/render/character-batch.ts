@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import type { RailReach } from "./sort-rail"
 import { spriteTextureView } from "./sprite-texture"
 import type { ComplexionUniforms } from "./complexion-swap"
 import { MATCH_TOLERANCE } from "./complexion-swap"
@@ -35,6 +36,9 @@ export interface CharacterBatchEntry {
   railPart?: number
   /** Stable body sort position relative to the logical anchor, in world units. */
   railSeat?: { x: number; y?: number; z: number }
+  /** Ground a long body covers behind and ahead of its anchor, and half its
+   * width, in world units. Absent for upright figures. */
+  railReach?: RailReach
   /** This frame's resolved anchor, written by CharacterBatch.write for the
    * overlap ordering pass. */
   anchorX?: number

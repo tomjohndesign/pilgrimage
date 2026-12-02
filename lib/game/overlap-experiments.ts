@@ -2,15 +2,15 @@ import { z } from "zod"
 import * as THREE from "three"
 import { makeRng } from "./rng"
 import { cameraOffset, yawForView } from "./render/iso"
-import { sortRailDistance } from "./render/sort-rail"
-import { overlapOrder } from "./render/overlap-order"
+import { overlapDrawOrder } from "./render/overlap-order"
+import { characterOverlapBounds } from "./render/character-overlap"
 import { TILE_HEIGHT } from "./map/terrain"
-import { cartOffset, PACK_LEAD, DRIVER_SEAT, RIG_TO_WORLD } from "./transport/assets"
+import { cartOffset, transportReach, PACK_LEAD, DRIVER_SEAT, RIG_TO_WORLD } from "./transport/assets"
 import { BASE_CHARACTER_SCALE } from "./base-person/gait"
 import { bodySortAnchor } from "./render/body-sort-anchor"
 
 export const EXPERIMENT_STORAGE = "pilgrimage-overlap-experiments-v1"
-export const EXPERIMENT_RULE = "body-sort-v2"
+export const EXPERIMENT_RULE = "ground-reach-v3"
 export const EXPERIMENT_COLORS = ["#ed5348", "#48a9ff", "#ffce45", "#b985f4", "#36d3ad", "#f58bc4", "#ff963d", "#e9edf5", "#6871f1", "#a8d957", "#bf7857", "#55d7e7"]
 export const EXPERIMENT_PEOPLE = ["peasant", "pilgrim", "friar", "nun", "knight", "merchant", "beggar", "minstrel"] as const
 export const EXPERIMENT_TRANSPORT = ["donkey", "horse", "ox", "cart", "donkeyCart", "horseCart", "cartDriver", "packDonkey", "packHorse", "hitchedDonkey", "hitchedHorse", "hitchedOx", "packHandler"] as const
@@ -21,10 +21,11 @@ export const EXPERIMENT_KIND_LABELS: Record<typeof EXPERIMENT_KINDS[number], str
   peasant: "Peasant", pilgrim: "Pilgrim", friar: "Friar", nun: "Nun", knight: "Knight", merchant: "Merchant", beggar: "Beggar", minstrel: "Minstrel",
 }
 export const EXPERIMENT_CLIPS = ["idle", "walk", "wearyWalk", "sitting", "praying"] as const
-export const TRANSPORT_SCENARIOS = ["convoy", "cartCrossing", "animalCrossing", "opposingCarts", "packTrain", "turningCart"] as const
+export const TRANSPORT_SCENARIOS = ["convoy", "cartCrossing", "animalCrossing", "opposingCarts", "packTrain", "turningCart", "flankingWalkers", "followingTeams"] as const
 export const EXPERIMENT_SCENARIOS = {
   convoy: "Cart, driver & animal", cartCrossing: "Walkers crossing a cart", animalCrossing: "Animals crossing a cart",
   opposingCarts: "Opposing carts & teams", packTrain: "Crowded pack animals", turningCart: "Cart turning through a crowd",
+  flankingWalkers: "Walkers beside a team", followingTeams: "Cart behind a pack animal",
   procession: "Dense procession", crossing: "Crossing paths", crowd: "Gathered crowd", coincident: "Coincident anchors", transport: "People & transport",
 } as const
 export type ExperimentScenario = keyof typeof EXPERIMENT_SCENARIOS
@@ -115,15 +116,27 @@ export function experimentCamera(view: number) {
   camera.position.set(...cameraOffset(yawForView(view))); camera.lookAt(0, 0, 0); camera.updateMatrixWorld()
   return camera
 }
-/** Same identity, logical anchor and rail as characterOverlapBounds in the renderer. */
+/** Carts and loaded or harnessed animals cover ground ahead of and behind their anchor. */
+export function experimentReach(actor: ExperimentActor) {
+  const unit = RIG_TO_WORLD * BASE_CHARACTER_SCALE * actor.scale, kind = actor.kind
+  if (kind === "cart" || kind === "donkeyCart" || kind === "horseCart") return transportReach("cart", unit, { puller: kind === "cart" ? "hand" : "horse" })
+  const animal = kind.toLowerCase().includes("donkey") ? "donkey" : kind.toLowerCase().includes("ox") ? "ox" : kind.toLowerCase().includes("horse") ? "horse" : undefined
+  return animal && kind !== "cartDriver" ? transportReach(animal, unit, { pack: kind.startsWith("pack") }) : undefined
+}
+/** Same identity, logical anchor, rail and ground reach as the renderer, over
+ * whole sprite quads: the order of any pair whose frames could overlap. */
 export function experimentEngineOrder(scene: Pick<OverlapExperiment, "view" | "actors">): string[] {
-  const camera = experimentCamera(scene.view), world = new THREE.Matrix4()
-  return overlapOrder(scene.actors.map((actor, i) => {
-    world.makeTranslation(actor.x, TILE_HEIGHT + actor.elevation, actor.z)
-    const order = (actor.sortId ?? i + 1) * 16 + (actor.sprite.railPart ?? 0)
-    return { order, distance: sortRailDistance(world.elements, camera.matrixWorldInverse.elements, actor.heading * Math.PI / 180, order,
-      experimentSortAnchor(actor)) }
-  })).map(i => scene.actors[i].id)
+  const camera = experimentCamera(scene.view), material = new THREE.SpriteMaterial()
+  const participants = scene.actors.map((actor, i) => {
+    const anchor = new THREE.Group(), sprite = new THREE.Sprite(material)
+    anchor.add(sprite); anchor.position.set(actor.x, TILE_HEIGHT + actor.elevation, actor.z); anchor.userData.heading = actor.heading * Math.PI / 180
+    sprite.center.set(...actor.sprite.center); sprite.scale.setScalar(actor.sprite.worldSize * actor.scale); sprite.updateWorldMatrix(true, false)
+    return characterOverlapBounds({ sprite, ids: sprite, overlapAnchor: anchor, ground: { value: new THREE.Vector4() },
+      depth: { map: { value: null }, enabled: { value: false } }, id: new THREE.Vector3((actor.sortId ?? i + 1) / 255, 0, 0),
+      railPart: actor.sprite.railPart, railSeat: experimentSortAnchor(actor), railReach: experimentReach(actor) }, camera)
+  })
+  material.dispose()
+  return overlapDrawOrder(participants).map(i => scene.actors[i].id)
 }
 /** Changing geometry invalidates a review; retain the manual draft for further editing. */
 export function reviseExperiment(scene: OverlapExperiment, patch: Partial<OverlapExperiment>): OverlapExperiment {
@@ -159,7 +172,7 @@ function createTransportExperiment(seed: number, scenario: ExperimentScenario, c
   spriteFor: (kind: ExperimentActor["kind"], variant: number, clip: ExperimentActor["clip"]) => ExperimentSprite): OverlapExperiment {
   const rng = makeRng(seed), heading = Math.floor(rng() * 8) * 45, angle = heading * Math.PI / 180
   const actors: ExperimentActor[] = [], connections: ExperimentConnection[] = []
-  count = Math.max(scenario === "opposingCarts" ? 6 : scenario === "animalCrossing" ? 5 : 4, Math.min(12, Math.round(count)))
+  count = Math.max(scenario === "opposingCarts" || scenario === "followingTeams" ? 6 : scenario === "animalCrossing" ? 5 : 4, Math.min(12, Math.round(count)))
   const add = (kind: ExperimentActor["kind"], along: number, side: number, facing: number, sortId?: number) => {
     const i = actors.length, variant = Math.floor(rng() * 6), clip = "walk", sprite = spriteFor(kind, variant, clip)
     const actor: ExperimentActor = { id: `actor-${i + 1}`, label: `${i + 1} · ${EXPERIMENT_KIND_LABELS[kind]}`, kind, variant, color: EXPERIMENT_COLORS[i],
@@ -182,14 +195,29 @@ function createTransportExperiment(seed: number, scenario: ExperimentScenario, c
     const source = add("packHandler", along + lead * Math.cos(turn), side + lead * Math.sin(turn), facing, sortId)
     connections.push({ kind: "lead", source: source.id, animal: animal.id })
   }
+  // Road companions walk the team's direction in the next lane, from behind
+  // the tailboard to the animal's head. Keep them clear of the wheels and
+  // panniers: baked depth is only a painter's truth for separate bodies.
+  let flank: [number, number] | undefined
   if (scenario === "packTrain") {
     for (let i = 0; i < Math.floor(count / 2); i++) pack(Math.floor(i / 3) * 3.2 - 1.6, (i % 3 - 1) * 1.05, 0)
+  } else if (scenario === "flankingWalkers") {
+    if (rng() < .5) cart(-.6, 0, 0, rng() < .5); else pack(-.8, 0, 0)
+    flank = [-1.5, 1.4]
+  } else if (scenario === "followingTeams") {
+    pack(.7, 0, 0); cart(-2.4, 0, 0, rng() < .5); flank = [-3.3, 2.2]
   } else {
     cart(-.6, scenario === "opposingCarts" ? -.42 : 0, 0, rng() < .5, scenario === "turningCart")
     if (scenario === "opposingCarts") cart(.6, .42, 180, true)
     if (scenario === "animalCrossing") pack(1.75, -.8, 90)
   }
   // Bystanders stay in a separate lane. Screen silhouettes still overlap naturally.
+  if (flank) {
+    // Each lane is divided into one place per walker, so companions never share a body.
+    const first = actors.length, lane = Math.ceil((count - first) / 2), spacing = (flank[1] - flank[0]) / lane
+    for (let i = first; i < count; i++) add(EXPERIMENT_PEOPLE[Math.floor(rng() * EXPERIMENT_PEOPLE.length)],
+      flank[0] + (Math.floor((i - first) / 2) + .25 + rng() * .5) * spacing, ((i - first) % 2 ? 1 : -1) * (.6 + rng() * .2), 0)
+  }
   while (actors.length < count) {
     const i = actors.length
     add(EXPERIMENT_PEOPLE[Math.floor(rng() * EXPERIMENT_PEOPLE.length)], (rng() - .5) * 2.4,

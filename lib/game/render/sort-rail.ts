@@ -26,3 +26,31 @@ export function sortRailDistance(world: ArrayLike<number>, view: ArrayLike<numbe
   const dy = (seat?.y ?? 0) + (ground && ground.y > 0 ? -(ground.x * dx + ground.z * dz) / ground.y : 0)
   return Math.round(-(view[2] * (world[12] + dx) + view[6] * (world[13] + dy) + view[10] * (world[14] + dz) + view[14]) * 1e9) / 1e9
 }
+
+/** Ground a long body covers behind and ahead of its anchor, and half its width. */
+export interface RailReach { back: number; front: number; side: number }
+
+/** A body's ground line from rear to front; one point for an upright figure. */
+export interface Footprint {
+  /** Screen X and camera distance of each end, in camera-space world units. */
+  x0: number; d0: number; x1: number; d1: number
+  /** World X/Z of each end. */
+  gx0: number; gz0: number; gx1: number; gz1: number
+  /** Half the body's width; zero for upright figures. */
+  side: number
+}
+
+/** Project the ground under a body, ignoring seat height, so figures and long
+ * bodies compare where they stand rather than where their sort points sit. */
+export function sortRailFootprint(world: ArrayLike<number>, view: ArrayLike<number>, heading: number,
+  seat?: { x: number; z: number }, reach?: RailReach, ground?: THREE.Vector4): Footprint {
+  const sin = Math.sin(heading), cos = Math.cos(heading), sloped = ground && ground.y > 0
+  const sx = (seat?.x ?? 0) * cos + (seat?.z ?? 0) * sin, sz = -(seat?.x ?? 0) * sin + (seat?.z ?? 0) * cos
+  const end = (along: number) => {
+    const dx = sx + along * sin, dz = sz + along * cos, dy = sloped ? -(ground.x * dx + ground.z * dz) / ground.y : 0
+    const x = world[12] + dx, y = world[13] + dy, z = world[14] + dz
+    return [view[0] * x + view[4] * y + view[8] * z + view[12], -(view[2] * x + view[6] * y + view[10] * z + view[14]), x, z]
+  }
+  const [x0, d0, gx0, gz0] = end(-(reach?.back ?? 0)), [x1, d1, gx1, gz1] = reach ? end(reach.front) : [x0, d0, gx0, gz0]
+  return { x0, d0, x1, d1, gx0, gz0, gx1, gz1, side: reach?.side ?? 0 }
+}

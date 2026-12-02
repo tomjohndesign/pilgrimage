@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { overlapBiases, OVERLAP_CLEARANCE, type OverlapParticipant } from "./overlap-order"
+import { groundFront, overlapBiases, overlapDrawOrder, OVERLAP_CLEARANCE, type OverlapParticipant } from "./overlap-order"
 
 const figure = (distance: number, order = 1, change: Partial<OverlapParticipant> = {}): OverlapParticipant =>
   ({ left: -.5, right: .5, bottom: 0, top: 1, near: distance - .3, far: distance + .2, distance, order, ...change })
@@ -45,4 +45,37 @@ it("keeps one global order through overlapping chains, regardless of visitation"
   for (const order of [[2, 1, 0], [1, 0, 2], [1, 2, 0]]) {
     expect([...overlapBiases(order.map(i => p[i]))]).toEqual(order.map(i => expected[i]))
   }
+})
+
+/** Screen X runs along world X and camera distance along world Z. */
+const ground = (x0: number, d0: number, x1 = x0, d1 = d0, side = 0) => ({ x0, d0, x1, d1, gx0: x0, gz0: d0, gx1: x1, gz1: d1, side })
+// A cart whose front end, at screen right, is a whole unit nearer than its axle.
+const cart = () => figure(10, 16, { left: -1.5, right: 1.5, near: 8.6, far: 11.2, footprint: ground(-1, 11, 1, 9, .35) })
+
+describe("long bodies sort by the ground they cover", () => {
+  it("draws a cart's near end over a walker beside it whose sort point is nearer than the axle", () => {
+    const p = [cart(), figure(9.8, 32, { left: .5, right: 1.1, footprint: ground(.8, 9.8) })]
+    expect(groundFront(p[0], p[1])).toBe(true)
+    const b = overlapBiases(p)
+    separated(p, b, 0, 1)
+    expect(overlapDrawOrder(p)).toEqual([1, 0])
+  })
+  it("leaves upright figures, one team's parts and riders inside a body in rail order", () => {
+    const walker = (distance: number, order: number, x = .8) => figure(distance, order, { footprint: ground(x, distance) })
+    expect(groundFront(walker(9, 32), walker(10, 48))).toBeUndefined()
+    expect(groundFront(cart(), walker(9.8, 19))).toBeUndefined()
+    expect(groundFront(cart(), walker(10.05, 32, 0))).toBeUndefined()
+    expect(groundFront(cart(), figure(9.8, 32))).toBeUndefined()
+  })
+  it("compares facing ends of bodies that share no screen column", () => {
+    const clear = figure(10, 32, { footprint: ground(1.4, 8.8) }), beside = figure(10, 32, { footprint: ground(1.4, 9.4) })
+    expect(groundFront(cart(), clear)).toBe(false)
+    expect(groundFront(cart(), beside)).toBe(true)
+  })
+  it("draws every figure once when a ground correction closes a cycle", () => {
+    // Cart over walker by ground; walker over the cart's driver by rail; driver over its own cart by rail.
+    const p = [cart(), figure(9.8, 48, { footprint: ground(.8, 9.8) }), figure(9.9, 19, { footprint: ground(.5, 9.9) })]
+    expect(new Set(overlapDrawOrder(p)).size).toBe(3)
+    expect([...overlapBiases(p)].every(Number.isFinite)).toBe(true)
+  })
 })

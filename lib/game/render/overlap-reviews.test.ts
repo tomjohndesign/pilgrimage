@@ -2,12 +2,12 @@ import { expect, it } from "vitest"
 import sharp from "sharp"
 import * as THREE from "three"
 import reviews from "./__fixtures__/overlap-reviews.json"
-import { parseExperiments, experimentCamera, experimentEngineOrder, experimentSortAnchor } from "../overlap-experiments"
+import { parseExperiments, experimentCamera, experimentEngineOrder, experimentReach, experimentSortAnchor } from "../overlap-experiments"
 import { spriteRow } from "../character-assets"
 import { yawForView } from "./iso"
 import { TILE_HEIGHT } from "../map/terrain"
 import { characterOverlapBounds } from "./character-overlap"
-import { overlapBiases, overlapOrder } from "./overlap-order"
+import { overlapBiases, overlapDrawOrder } from "./overlap-order"
 
 /** User corrections from 21 September. Keep the original baseline and exact
  * sprite frames: list moves between non-overlapping figures are not visual constraints. */
@@ -36,17 +36,19 @@ it("satisfies every edited overlapping pair and tracks the one conflicting older
         sprite.center.set(...asset.center); sprite.scale.setScalar(asset.worldSize * actor.scale); sprite.updateWorldMatrix(true, false)
         participants.push(characterOverlapBounds({ sprite, ids: sprite, overlapAnchor: anchor,
           ground: { value: new THREE.Vector4() }, depth: { map: { value: depth }, enabled: { value: true } },
-          id: new THREE.Vector3((actor.sortId ?? index + 1) / 255, 0, 0), railPart: asset.railPart, railSeat: experimentSortAnchor(actor),
+          id: new THREE.Vector3((actor.sortId ?? index + 1) / 255, 0, 0), railPart: asset.railPart, railSeat: experimentSortAnchor(actor), railReach: experimentReach(actor),
         }, camera))
       }
-      const order = overlapOrder(participants).map(i => scene.actors[i].id), biases = overlapBiases(participants)
-      expect(order).toEqual(experimentEngineOrder(scene))
+      const order = overlapDrawOrder(participants).map(i => scene.actors[i].id), biases = overlapBiases(participants)
+      const engine = experimentEngineOrder(scene)
       for (let i = 0; i < scene.actors.length; i++) for (let j = i + 1; j < scene.actors.length; j++) {
         const a = participants[i], b = participants[j], aid = scene.actors[i].id, bid = scene.actors[j].id
         if (a.left >= b.right || b.left >= a.right || a.bottom >= b.top || b.bottom >= a.top) continue
         const expected = scene.manualOrder.indexOf(aid) > scene.manualOrder.indexOf(bid)
         const original = scene.engineOrder.indexOf(aid) > scene.engineOrder.indexOf(bid)
         const actual = order.indexOf(aid) > order.indexOf(bid)
+        // The playground's recorded baseline draws every overlapping pair the same way.
+        expect(engine.indexOf(aid) > engine.indexOf(bid), `${scene.id}: engine ${aid} / ${bid}`).toBe(actual)
         if (expected !== original) {
           corrected++
           expect(actual, `${scene.id}: ${aid} / ${bid}`).toBe(expected)
