@@ -20,6 +20,11 @@ function gitBranch() {
 const nextConfig = {
   // The dev overlay badge sits in the bottom-left corner, on top of the game HUD.
   devIndicators: false,
+  experimental: {
+    // Vercel restores .next/cache between deploys, so Turbopack can reuse
+    // compile work. Default from Next 16.3; opt in until we upgrade.
+    turbopackFileSystemCacheForBuild: true,
+  },
   // Opt-in game profiles need original function/line attribution. Ordinary
   // production builds keep the existing source-map policy.
   productionBrowserSourceMaps: process.env.NEXT_PUBLIC_GAME_BENCHMARK === '1',

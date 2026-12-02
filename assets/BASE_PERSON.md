@@ -121,11 +121,11 @@ and registration all come from the same fixed source.
 To publish a new population after changing the foundation recipe or profiles:
 
 ```sh
-npm run assets:population -- v2 --url http://localhost:3100
-npm run assets:check-population -- v2
+npm run assets:population -- vN --url http://localhost:3100
+npm run assets:check-population -- vN
 ```
 
-The development editor supplies the shared baker. This exports the project default recipe, not a browser's saved override, and refuses to overwrite existing versions. Files live in `public/textures/characters/population/v2/`: seven 512 × 3072 walk sheets, seven 64 × 3072 idle sheets, two shared shadow sheets and a manifest containing the exact designs. Each sheet has six eight-direction bands in profile order. After review, update the manifest import in `population-assets.ts`. The checker validates all 3,024 body frames, binary alpha, four-pixel margins and matching shadow dimensions.
+The development editor supplies the shared baker. This exports the project default recipe, not a browser's saved override, and refuses to overwrite existing versions. Files live in `public/textures/characters/population/vN/`: seven 512 × 3072 walk sheets, seven 64 × 3072 idle sheets, two shared shadow sheets and a manifest containing the exact designs. Each sheet has six eight-direction bands in profile order. After review, update the manifest import in `population-assets.ts`. The checker validates all 3,024 body frames, binary alpha, four-pixel margins and matching shadow dimensions.
 
 ## Future outfits
 
