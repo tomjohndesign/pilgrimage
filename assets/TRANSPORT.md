@@ -68,9 +68,9 @@ carpus/hock and fetlock chains. Supporting forelegs straighten below the elbow;
 swinging hooves fold and open before landing. Planted hoof displacement determines travel
 speed, independent of frame rate and scale. Human walking geometry is unchanged.
 
-## Current sheets: v20
+## Current sheets: v26
 
-`public/textures/transport/v20/manifest.json` records all dimensions, anchors,
+`public/textures/transport/v26/manifest.json` records all dimensions, anchors,
 clips, timing, profiles, coats and variants. Every frame has binary alpha and at
 least four transparent pixels around its silhouette. Larger cells add padding
 at the same native pixel density as people. Each color sheet has a matching
