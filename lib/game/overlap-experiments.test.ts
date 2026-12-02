@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest"
 import * as THREE from "three"
 import {
   createExperiment, experimentSuite, experimentJson, parseExperiments, experimentEngineOrder, experimentCamera,
-  reviseExperiment, moveExperimentActor, editExperimentActor, experimentSortAnchor, refreshExperimentBaseline, EXPERIMENT_RULE, EXPERIMENT_SCENARIOS, EXPERIMENT_KINDS, EXPERIMENT_CLIPS, EXPERIMENT_TRANSPORT, TRANSPORT_SCENARIOS,
+  reviseExperiment, moveExperimentActor, editExperimentActor, experimentSortAnchor, experimentReach, refreshExperimentBaseline, EXPERIMENT_RULE, EXPERIMENT_SCENARIOS, EXPERIMENT_KINDS, EXPERIMENT_CLIPS, EXPERIMENT_TRANSPORT, TRANSPORT_SCENARIOS,
 } from "./overlap-experiments"
 import { experimentSprite } from "./overlap-experiment-assets"
 import { characterOverlapBounds } from "./render/character-overlap"
-import { overlapOrder } from "./render/overlap-order"
+import { overlapDrawOrder } from "./render/overlap-order"
 import { TILE_HEIGHT } from "./map/terrain"
 import { cartOffset, PACK_LEAD } from "./transport/assets"
 import { BASE_CHARACTER_SCALE } from "./base-person/gait"
@@ -109,9 +109,9 @@ describe("portable overlap experiments", () => {
         sprite.scale.setScalar(actor.sprite.worldSize * actor.scale); sprite.updateMatrixWorld()
         return { sprite, ids: sprite, ground: { value: new THREE.Vector4() }, depth: { map: { value: null }, enabled: { value: false } },
           id: new THREE.Vector3((actor.sortId ?? i + 1) / 255, 0, 0), railPart: actor.sprite.railPart,
-          railSeat: experimentSortAnchor(actor) }
+          railSeat: experimentSortAnchor(actor), railReach: experimentReach(actor) }
       })
-      expect(experimentEngineOrder(scene)).toEqual(overlapOrder(sprites.map(entry => characterOverlapBounds(entry, camera))).map(i => scene.actors[i].id))
+      expect(experimentEngineOrder(scene)).toEqual(overlapDrawOrder(sprites.map(entry => characterOverlapBounds(entry, camera))).map(i => scene.actors[i].id))
       sprites.forEach(entry => entry.sprite.material.dispose())
     }
   })

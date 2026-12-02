@@ -18,7 +18,7 @@ import { SURFACE_LIGHT } from "@/lib/game/render/lighting"
 import { TERRAIN, TILE_HEIGHT } from "@/lib/game/map/terrain"
 import type { GameMap } from "@/lib/game/map/types"
 import type { ExperimentActor, OverlapExperiment } from "@/lib/game/overlap-experiments"
-import { experimentSortAnchor } from "@/lib/game/overlap-experiments"
+import { experimentReach, experimentSortAnchor } from "@/lib/game/overlap-experiments"
 import { experimentRoadSegments } from "@/lib/game/overlap-experiment-paths"
 import { CartReins } from "../game/cart-reins"
 import { BASE_CHARACTER_SCALE } from "@/lib/game/base-person/gait"
@@ -75,7 +75,7 @@ function Figure({ actor, index, view, solid, entries, groups, onSelect }: {
     Object.assign(group.current!.userData, { heading: actor.heading * Math.PI / 180, riding: true, activity: "walking" })
     const entry: CharacterBatchEntry = { sprite: body, ids: body, overlapAnchor: group.current!, ground, depth, depthBias,
       id: new THREE.Vector3((actor.sortId ?? index + 1) / 255, 0, 0), railPart: actor.sprite.railPart,
-      railSeat: experimentSortAnchor(actor) }
+      railSeat: experimentSortAnchor(actor), railReach: experimentReach(actor) }
     entries.set(actor.id, entry); groups.set(actor.id, group.current!)
     const unregister = registerCharacterBatchEntry(entry)
     return () => { unregister(); entries.delete(actor.id); groups.delete(actor.id) }

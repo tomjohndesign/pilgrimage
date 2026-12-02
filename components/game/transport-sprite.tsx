@@ -23,7 +23,7 @@ import { OUTLINE_ID_LAYER_MASK, SELECTED_CHARACTER_LAYER } from "@/lib/game/rend
 import { plantFoot, type FootPlant } from "@/lib/game/base-person/gait"
 import { BASE_PERSON, WALK_STANCE_FRACTION } from "@/lib/game/base-person/pose"
 import { animalCoat } from "@/lib/game/transport/coats"
-import { TRANSPORT, CART, SHOP, DRIVER_SEAT, cartUrl, animalUrl, type Puller, RIG_TO_WORLD, cartColumn, animalStride, type Animal, type Cargo, type HorseVariant } from "@/lib/game/transport/assets"
+import { TRANSPORT, CART, SHOP, DRIVER_SEAT, cartUrl, animalUrl, type Puller, RIG_TO_WORLD, cartColumn, animalStride, transportReach, type Animal, type Cargo, type HorseVariant } from "@/lib/game/transport/assets"
 import { passengerCartUrl, passengerUrl, passengerColumn, PASSENGER_COLUMNS, PASSENGER_SEATS, type PassengerCart } from "@/lib/game/transport/party-assets"
 import type { TravelerTypeId } from "@/lib/game/travelers"
 import { DRIVER_CLIP } from "@/lib/game/transport/driver"
@@ -96,11 +96,12 @@ export function TransportSprite({ passengerCart, seat = 0, calling = "peasant", 
       overlapAnchor: body.current.parent?.parent ?? undefined, batchable: !edited,
       railPart: kind === "cart" ? 1 : animal ? 2 : kind === "driver" ? 3 : kind === "passenger" ? 4 + seat : 0,
       railSeat: seatPosition ? bodySortAnchor(unit, seatPosition) : kind === "merchant" ? bodySortAnchor(unit) : undefined,
+      railReach: kind === "cart" || animal ? transportReach(kind, unit, { puller: passengerCart ? "horse" : puller, pack }) : undefined,
       id: new THREE.Vector3(...outlineColor) }
     batchEntries.add(entry)
     const unregister = registerCharacterBatchEntry(entry)
     return () => { unregister(); batchEntries.delete(entry); entry.sprite.visible = entry.ids.visible = true }
-  }, [batchEntries, groundPlane, poseDepth, depthBias, depths, kind, animal, seat, characterScale, passengerCart, edited, outlineColor?.[0], outlineColor?.[1], outlineColor?.[2]])
+  }, [batchEntries, groundPlane, poseDepth, depthBias, depths, kind, animal, seat, characterScale, passengerCart, puller, pack, edited, outlineColor?.[0], outlineColor?.[1], outlineColor?.[2]])
   const root = useRef<THREE.Group>(null), phase = useRef(0), grazingTime = useRef(0), plant = useRef<FootPlant | null>(null)
   useEffect(() => { if(selected && animal && terrain) void playSourceSelection(`animal/${kind}`) }, [selected, animal, kind, !!terrain])
   useEffect(() => { const actor=root.current?.uuid; return()=>{if(actor)sceneSoundSources.remove(actor)} }, [])

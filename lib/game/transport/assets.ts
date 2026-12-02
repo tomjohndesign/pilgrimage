@@ -26,6 +26,22 @@ export const TRANSPORT = {
   wheelRadius: 0.46, wheelFrames: 24, animalFrames: 20, grazeFrames: 12, lowerFrames: 6, shopFrames: 12,
 } as const
 export const DRIVER_SEAT = { x: 0, y: 0.73, z: 1.24 } as const
+/** Ground each body covers behind and ahead of its anchor, and half its width,
+ * in rig units: the 0.5th–99.5th percentile of baked depth over every view,
+ * heading and stride. Hitched animals and passenger carts share these. */
+export const TRANSPORT_REACH = {
+  cart: { back: 0.89, front: 1.92, side: 0.82 },
+  handCart: { back: 0.89, front: 2.08, side: 0.82 },
+  horse: { back: 1.29, front: 1.89, side: 0.41 },
+  donkey: { back: 1.14, front: 1.76, side: 0.40 },
+  ox: { back: 1.12, front: 1.80, side: 0.52 },
+} as const
+/** Panniers widen a pack animal; its length is unchanged. */
+const PACK_SIDE = { horse: 0.66, donkey: 0.65, ox: 0.78 } as const
+export function transportReach(body: "cart" | Animal, unit: number, { puller, pack = false }: { puller?: Puller; pack?: boolean } = {}) {
+  const reach = body === "cart" ? TRANSPORT_REACH[puller === "hand" ? "handCart" : "cart"] : TRANSPORT_REACH[body]
+  return { back: reach.back * unit, front: reach.front * unit, side: (pack && body !== "cart" ? PACK_SIDE[body] : reach.side) * unit }
+}
 /** How far ahead of a pack animal its handler walks, per unit of character scale. */
 export const PACK_LEAD = 1.1
 /** Narrower chassis and wheel track; wheel diameter and drawbar length stay fixed. */
