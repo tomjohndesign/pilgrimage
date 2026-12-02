@@ -1,7 +1,13 @@
 {
-  "lastProcessedCommit": "437cccd277683102ae7de3f1626c1f684660476d",
-  "releaseCount": 274,
+  "lastProcessedCommit": "f74393729ffc4dbbc28265ed0bf8aa541181dd03",
+  "releaseCount": 275,
   "releases": [
+    {
+      "version": "0.0.289",
+      "title": "Release 0.0.289",
+      "summary": "Order walkers against the full length of carts and animals (#310)",
+      "commit": "f74393729ffc4dbbc28265ed0bf8aa541181dd03"
+    },
     {
       "version": "0.0.288",
       "title": "Release 0.0.288",
