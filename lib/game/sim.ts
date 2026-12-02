@@ -350,6 +350,9 @@ export interface SimTraveler {
   waterRetry?: number
   /** A reversible progression; the original calling and personal attributes stay intact. */
   beggar?: boolean
+  /** Fell into begging while in a company and left it for good: beggars travel alone,
+   * and the company has moved on by the time they recover. */
+  leftParty?: boolean
   goldlessSeconds?: number
   roadShortcut?: WalkingShortcut
   shortcutCheck?: number
@@ -1037,16 +1040,25 @@ function recoverFromBegging(s: SimTraveler): void {
 
 function stepPoverty(s: SimTraveler, t: Traveler, dt: number): void {
   recoverFromBegging(s)
-  if (s.beggar) return
+  if (s.beggar) {
+    // Also covers beggars restored from saves made before companies shed them.
+    if (t.party) s.leftParty = true
+    return
+  }
   if (t.type.id !== "peasant" && t.type.id !== "pilgrim") return
   s.goldlessSeconds = s.gold > 0 ? 0 : (s.goldlessSeconds ?? 0) + Math.max(0, dt)
   if (s.goldlessSeconds >= BEGGAR_DELAY_SECONDS) {
     s.beggar = true
+    // A company shares one purse, so its members fall into begging together.
+    // Each leaves the company and walks a while of their own before sitting down,
+    // so they drift apart instead of begging side by side.
+    const company = t.party !== undefined
+    if (company) s.leftParty = true
     // Do not overwrite a rest, work or visit timer. Begging starts back on the road.
     if (s.activity === "walking" || s.activity === "seeking") {
       s.activity = "walking"
       s.targetId = null
-      s.timer = 0
+      s.timer = company ? beggarWalkSeconds(s.id, s.cycle) : 0
     }
   }
 }
