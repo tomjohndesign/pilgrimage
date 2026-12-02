@@ -155,6 +155,7 @@ export const travelerSaveSchema = z.object({
   home: z.string().nullable().describe("House they sleep in"),
   deliveryBuilding: z.string().nullable().optional(),
   beggar: z.boolean().optional(),
+  leftParty: z.boolean().optional(),
   goldlessSeconds: finite.optional(),
   carrying: finite.min(0).describe("Timber carried"),
   visits: count.describe("Times they have venerated the relic"),

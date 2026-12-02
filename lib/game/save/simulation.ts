@@ -61,7 +61,7 @@ function captureTraveler(s: SimTraveler): TravelerSave {
     jobless: s.jobless, wageDay: s.wageDay,
     employer: s.employer, jobSlot: s.jobSlot, home: s.home,
     deliveryBuilding: s.deliveryBuilding ?? undefined,
-    beggar: s.beggar, goldlessSeconds: s.goldlessSeconds,
+    beggar: s.beggar, leftParty: s.leftParty, goldlessSeconds: s.goldlessSeconds,
     carrying: s.carrying,
     lastBreadDay: s.lastBreadDay,
     visits: s.visits, visitCooldown: s.visitCooldown, admissionPaid: s.admissionPaid,
@@ -193,6 +193,7 @@ function restoreTraveler(
   s.jobless = record.jobless
   s.wageDay = record.wageDay
   s.beggar = record.beggar
+  s.leftParty = record.leftParty
   s.goldlessSeconds = record.goldlessSeconds
   s.carrying = record.carrying
   s.visits = record.visits

@@ -220,7 +220,7 @@ export function syncTravelParties(parties: Map<number, TravelParty>, travelers: 
   const rosters = new Map<number, Traveler[]>()
   for (const t of travelers) {
     const s = states.get(t.id)
-    if (!t.party || !s || s.home || s.employer) continue
+    if (!t.party || !s || s.home || s.employer || s.beggar || s.leftParty) continue
     const members = rosters.get(t.party.id) ?? []
     members.push(t); rosters.set(t.party.id, members)
     s.partyId = t.party.id
@@ -258,13 +258,13 @@ export function syncTravelParties(parties: Map<number, TravelParty>, travelers: 
   }
 }
 
-/** Per-step upkeep: drop anyone who settled, joined the monks or left the simulation.
+/** Per-step upkeep: drop anyone who settled, joined the monks, fell into begging or left the simulation.
  * Nothing is allocated while the rosters are unchanged. */
 export function pruneTravelParties(parties: Map<number, TravelParty>, states: ReadonlyMap<number, SimTraveler>, joined: ReadonlyMap<number, unknown>) {
   for (const party of parties.values()) {
     for (let i = party.members.length - 1; i >= 0; i--) {
       const id = party.members[i], s = states.get(id)
-      if (s && !s.home && !s.employer && !joined.has(id)) continue
+      if (s && !s.home && !s.employer && !s.beggar && !s.leftParty && !joined.has(id)) continue
       if (s) takeShare(party, s, states)
       party.members.splice(i, 1); party.roster++
       if (s) leaveParty(s)

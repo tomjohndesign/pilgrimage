@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { gatheringSitting } from "./party-gathering"
 import { withTravelParties, partyRoadDelta, partyNeedDrain, PARTY_NEED_FLOOR, ANIMAL_NEED_DRAIN } from "./travel-parties"
 import { generateTravelers, TRAVELER_TYPES, type Traveler } from "./travelers"
-import { createSim, stepSim, type SimState } from "./sim"
+import { BEGGAR_DELAY_SECONDS, BEGGAR_RECOVERY_GOLD, createSim, stepSim, type SimState } from "./sim"
 import { GAME_HOUR_SECONDS } from "./calendar"
 import { DEFAULT_WALK_SPEED } from "./base-person/gait"
 import { BUILD_CATALOG, DEFAULT_BALANCE } from "./balance"
@@ -489,6 +489,48 @@ describe("tireless travel", () => {
     run(sim, travelers, map, 120)
     expect([...sim.travelers.values()].every(s => s.stamina === 15 && s.activity === "walking" && s.spot === null)).toBe(true)
     expect(sim.parties.get(0)!.stage).toBe("traveling")
+  })
+})
+
+describe("beggars leave their company", () => {
+  it("breaks up a company whose shared purse runs dry, and each beggar keeps to themself after recovering and reloading", () => {
+    const { map, travelers, sim } = fixture(6)
+    stepSim(sim, travelers, map, 1, .1)
+    const party = sim.parties.get(0)!
+    party.gold = 0
+    for (const s of sim.travelers.values()) { s.gold = 0; s.goldlessSeconds = BEGGAR_DELAY_SECONDS - .05 }
+    stepSim(sim, travelers, map, 1, .1)
+    stepSim(sim, travelers, map, 1, .1)
+    const people = [...sim.travelers.values()]
+    expect(people.every(s => s.beggar && s.leftParty && s.partyId === undefined)).toBe(true)
+    expect(sim.parties.size).toBe(0)
+    // Each walks off on their own before sitting down, so they do not beg side by side.
+    expect(new Set(people.map(s => Math.round(s.timer))).size).toBeGreaterThan(1)
+
+    const recovered = sim.travelers.get(0)!
+    recovered.gold = BEGGAR_RECOVERY_GOLD
+    stepSim(sim, travelers, map, 1, .1)
+    expect(recovered.beggar).toBe(false)
+    const save = simulationSaveSchema.parse(JSON.parse(JSON.stringify(captureSimulation(sim, "sprites"))))
+    const fresh = createSim(travelers, map)
+    restoreSimulation(fresh, save, travelers, map)
+    stepSim(fresh, travelers, map, 1, .1)
+    expect(fresh.travelers.get(0)!.leftParty).toBe(true)
+    expect([...fresh.travelers.values()].every(s => s.partyId === undefined)).toBe(true)
+    expect(fresh.parties.size).toBe(0)
+  })
+
+  it("drops a beggar restored from an older save out of their company", () => {
+    const { map, travelers, sim } = fixture(4)
+    stepSim(sim, travelers, map, 1, .1)
+    const save = simulationSaveSchema.parse(JSON.parse(JSON.stringify(captureSimulation(sim, "sprites"))))
+    save.travelers[2].beggar = true
+    const fresh = createSim(travelers, map)
+    restoreSimulation(fresh, save, travelers, map)
+    fresh.parties.get(0)!.transportInitialized = true
+    stepSim(fresh, travelers, map, 1, .1)
+    expect(fresh.travelers.get(2)!.partyId).toBeUndefined()
+    expect(fresh.parties.get(0)!.members).toEqual([0, 1, 3])
   })
 })
 
