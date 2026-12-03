@@ -51,11 +51,13 @@ export function useSettlement(baseMap: GameMap | null, monks: Monk[], relic: Rel
   }
 
   // Workers own live progress. Publish only stage/completion changes to React.
+  // Compare against the stages this render drew, not the stages when the effect
+  // runs: the simulation can finish a site in between, and that last step would
+  // then never be published, leaving its scaffold standing.
+  const { structures, church } = session.settlement
+  const sites = useMemo(() => church ? [...structures, church] : structures, [structures, church])
+  const stages = useMemo(() => sites.map(constructionStage), [sites])
   useEffect(() => {
-    const structures = session.settlement.structures
-    const church = session.settlement.church
-    const sites = church ? [...structures, church] : structures
-    const stages = sites.map(constructionStage)
     const timer = setInterval(() => {
       setSession(current => {
         if (current.world !== world || current.settlement.structures !== structures || current.settlement.church !== church) return current
@@ -67,7 +69,7 @@ export function useSettlement(baseMap: GameMap | null, monks: Monk[], relic: Rel
       })
     }, 250)
     return () => clearInterval(timer)
-  }, [world, session.settlement.structures, session.settlement.church])
+  }, [world, structures, church, sites, stages])
 
   const map = useMemo(
     () =>
