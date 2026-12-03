@@ -35,6 +35,7 @@ export const ELEVATION_CONTROLS = {
   waterDepth: { label: "Water depth scale", min: 0.1, max: 1, step: 0.1, value: 0.4 },
   edgeWidth: { label: "Elevation border width", min: 0.01, max: 0.12, step: 0.005, value: 0.045 },
   edgeStrength: { label: "Elevation border shade", min: 0, max: 1, step: 0.05, value: 0.7 },
+  backEdgeWidth: { label: "Far-side cliff border width", min: 0.01, max: 0.25, step: 0.005, value: 0.06 },
   shimmerCoverage: { label: "Shimmer coverage", min: 0, max: 1, step: 0.05, value: 0.45 },
   shimmerSize: { label: "Shimmer group size", min: 2, max: 16, step: 1, value: 6 },
   shimmerSpeed: { label: "Shimmer ebb speed", min: 0.1, max: 2, step: 0.1, value: 0.5 },

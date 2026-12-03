@@ -32,7 +32,7 @@ export const diagnosticsSchema = z.object({
       "cliffDensity", "bridgeSag", "cliffHeight", "cliffThreshold", "slopeCost", "bankTaper",
       "bankSlope", "beachHeight", "beachSlope", "lakeTaper", "lakeCliffs", "lakeShelf",
       "erosionScale", "bankWidth", "riverCut", "cutFrequency", "riverDrop", "waterfallDrop",
-      "waterfallSpacing", "waterDepth", "edgeWidth", "edgeStrength", "shimmerCoverage",
+      "waterfallSpacing", "waterDepth", "edgeWidth", "edgeStrength", "backEdgeWidth", "shimmerCoverage",
       "shimmerSize", "shimmerSpeed", "shimmerStrength", "waterfallTurbulence", "turbulenceReach",
       "turbulenceSpeed", "foam",
     ]),
