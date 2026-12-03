@@ -8,6 +8,7 @@ import type { SimState } from "./sim"
 import type { TreeResource, WoodPile } from "./trees/timber"
 import type { Monk } from "./monks"
 import type { Traveler } from "./travelers"
+import { EMPTY_ROAD_CAST, type RoadCast } from "./road-arrivals"
 
 /**
  * Renderer/HUD snapshots of the live sim and active construction tool.
@@ -34,6 +35,8 @@ interface BuildState {
   workers: number
   settlers: Monk[]
   joinedMonks: Monk[]
+  /** Departures and newcomers on the road; the shell rebuilds the cast from it. */
+  roadCast: RoadCast
   syncResources: (sim: SimState, travelers?: readonly Traveler[]) => void
   setTool: (tool: string | null) => void
   setFelled: (felled: ReadonlySet<number>) => void
@@ -58,6 +61,7 @@ const emptyState = () => ({
   workers: 0,
   settlers: [] as Monk[],
   joinedMonks: [] as Monk[],
+  roadCast: EMPTY_ROAD_CAST,
 })
 
 export const useBuildStore = create<BuildState>((set) => ({
@@ -81,6 +85,7 @@ export const useBuildStore = create<BuildState>((set) => ({
       simulation: sim,
       joinedMonks: s.simulation === sim && s.joinedMonks.length === sim.joinedMonks.size
         && s.joinedMonks.every(monk => sim.joinedMonks.get(monk.id) === monk) ? s.joinedMonks : [...sim.joinedMonks.values()],
+      roadCast: sim.roadCast,
       wood: sim.wood,
       shrineGold: sim.shrineGold,
       tradeGold: sim.tradeGold,

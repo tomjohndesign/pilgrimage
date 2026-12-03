@@ -49,7 +49,7 @@ import { useBuildStore } from "@/lib/game/build-store"
 import type { Relic } from "@/lib/game/relic"
 import type { TreePlacement } from "@/lib/game/trees/placement"
 import { tileAt, worldToTileX, worldToTileZ, type GameMap } from "@/lib/game/map/types"
-import { GAME_DAY_SECONDS, createSim, simRegistry, stepSim, type SimState } from "@/lib/game/sim"
+import { admitCast, GAME_DAY_SECONDS, createSim, simRegistry, stepSim, type SimState } from "@/lib/game/sim"
 import { shrineLayout, isChapel } from "@/lib/game/shrine-layout"
 import type { Traveler } from "@/lib/game/travelers"
 import { LINEAR_MOVEMENT, type MovementTuning, type WalkTuning } from "@/lib/game/motion"
@@ -174,25 +174,11 @@ export const Travelers = memo(function Travelers({
   const sim = useMemo(() => createSim([], map, [], relic.stats), [map.road, relic])
   useEffect(() => { requestedLogs.current.clear(); setLogMounts([]) }, [sim])
   useEffect(() => {
-    const missing = travelers.filter(t => !sim.travelers.has(t.id) && !sim.joinedMonks.has(t.id))
-    if (missing.length) {
-      const fresh = createSim(missing, map, [], relic.stats)
-      const residents = JOB_PREVIEW ? new Map(previewResidents(map).map(resident => [resident.traveler.id, resident])) : new Map()
-      for (const [id, traveler] of fresh.travelers) {
-        const resident = residents.get(id)
-        if (resident) placePreviewResident(traveler, map, resident)
-        sim.travelers.set(id, traveler)
-      }
-      // Companies formed for the new cast travel on, already in formation.
-      for (const [id, party] of fresh.parties) if (!sim.parties.has(id)) sim.parties.set(id, party)
-    }
-    const present = new Set(travelers.map(t => t.id))
-    for (const id of sim.travelers.keys()) {
-      if (!present.has(id)) {
-        sim.travelers.get(id)!.buildingTask = undefined
-        sim.travelers.delete(id)
-      }
-    }
+    const residents = JOB_PREVIEW ? new Map(previewResidents(map).map(resident => [resident.traveler.id, resident])) : new Map()
+    admitCast(sim, travelers, map, relic.stats, traveler => {
+      const resident = residents.get(traveler.id)
+      if (resident) placePreviewResident(traveler, map, resident)
+    })
     if (restore && !restoredSims.has(sim)) {
       restoredSims.add(sim)
       restoreSimulation(sim, restore, travelers, map, trees.length)

@@ -121,6 +121,7 @@ describe("party transport", () => {
   })
   it.each([1,-1] as const)("crosses the map edge with its riders in direction %i", direction => {
     const { party, run, sim }=fixture(0,4,direction)
+    sim.loopingRoad=true // the loop's seam, which a game company never reaches: it leaves the map
     run(1)
     let wrapped=false, previous=party.transport!.progress
     for(let i=0;i<4500&&!wrapped;i++) {

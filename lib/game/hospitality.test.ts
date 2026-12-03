@@ -850,7 +850,8 @@ describe("woodcutter huts", () => {
     sim.trees = trees
     run(sim, [t], map, 120)
     expect(sim.visits).toBeGreaterThan(0)
-    expect(sim.travelers.get(0)!.employer).toBeNull()
+    // Hired, they would have stayed; otherwise they may since have left the map.
+    expect(sim.travelers.get(0)?.employer ?? null).toBeNull()
     expect(sim.wood).toBe(0)
   })
 
@@ -1316,20 +1317,20 @@ describe("houses, counters and posts", () => {
       s.activity = "seeking"; s.targetId = vendor.id; s.visitCooldown = 999
       sim.travelers.set(id, s)
     }
-    const passed = new Set<number>()
+    const passed = new Set<number>(), takings = keeper.gold
     run(sim, [...passers, vendor], map, 8, () => {
       for (const t of passers) {
-        if (direction * (sim.travelers.get(t.id)!.progress - keeper.progress) > 3) passed.add(t.id)
+        // Walking off the map is passing too: they are gone for good.
+        const s = sim.travelers.get(t.id)
+        if (!s || direction * (s.progress - keeper.progress) > 3) passed.add(t.id)
       }
       return passed.size === passers.length
     })
     expect(passed.size).toBe(passers.length)
-    for (const t of passers) {
-      const s = sim.travelers.get(t.id)!
-      expect(s.targetId).toBeNull()
-      expect(s.hunger).toBe(0)
-      expect(s.thirst).toBe(0)
-    }
+    // Nothing was bought on the way past. (Walking west they soon leave the
+    // map for good, so count the vendor's takings rather than their needs.)
+    for (const t of passers) expect(sim.travelers.get(t.id)?.targetId ?? null).toBeNull()
+    expect(keeper.gold).toBe(takings)
     expect(keeper.activity).toBe("posted")
   }, 20000)
 })

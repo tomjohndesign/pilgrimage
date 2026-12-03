@@ -183,6 +183,7 @@ describe("knight and squire parties", () => {
   it.each([1, -1] as const)("travels as two people at their shared pace in direction %i", direction => {
     const { map, travelers, sim, knight, squire } = company(direction)
     map.site = undefined; map.buildings = []
+    sim.loopingRoad = true // round the 29-tile road rather than off the map
     const a = sim.travelers.get(knight.id)!, b = sim.travelers.get(squire.id)!
     const start = a.progress
     for (let tick = 0; tick < 600; tick++) {

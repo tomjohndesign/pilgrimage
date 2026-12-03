@@ -7,7 +7,7 @@ import { MAX_ROAD_TIER } from "../map/road"
 import { treeModelForGame } from "../trees/render-model"
 import { SIMULATION_SPEEDS } from "../simulation-store"
 import { DEFAULT_VIEW_SIZE } from "../render/iso"
-import { MAX_TRAFFIC } from "../travelers"
+import { MAX_TRAFFIC, TRAVELER_TYPES, type TravelerTypeId } from "../travelers"
 import { DEFAULT_DISPLAY_SETTINGS, DEFAULT_WORLD_SETTINGS, WATER_COUNT_AUTO, type DisplaySettings, type WorldSettings } from "./settings"
 
 /**
@@ -192,6 +192,20 @@ export const treeResourceSchema = z.object({
   felledAt: finite.nullable(), stumpUntil: finite.nullable(),
 })
 
+const callingIds = Object.keys(TRAVELER_TYPES) as [TravelerTypeId, ...TravelerTypeId[]]
+export const roadCastSchema = z.object({
+  departed: z.array(count).describe("IDs of the starting cast who have walked off the map for good"),
+  arrivals: z.array(z.object({
+    id: count.describe("Newcomer ID; name, looks and attributes are rebuilt from it and the seed"),
+    slot: count.describe("Starting-cast place they took on the road"),
+    calling: z.enum(callingIds),
+    direction: z.union([z.literal(1), z.literal(-1)]),
+    party: z.object({ id: count, name: z.string(), slot: count, partnerId: count.optional() }).optional()
+      .describe("The company they arrived with"),
+  })).describe("Newcomers who walked onto the map in place of those who left"),
+  nextId: count.describe("ID of the next newcomer"),
+}).describe("How the people on the road have changed since founding")
+
 export const simulationSaveSchema = z.object({
   time: finite.min(0).describe("Game time in days since founding"),
   treeModel: z.string().transform(value => treeModelForGame(value)).describe("Tree placement model the felled indices refer to"),
@@ -213,6 +227,7 @@ export const simulationSaveSchema = z.object({
   partyGold: z.array(z.tuple([count, finite.min(0)])).optional()
     .describe("Shared purse baselines by party id; member balances include unreconciled transactions"),
   joinedMonks: z.array(joinedMonkSchema).describe("Friars who joined the brotherhood; they are no longer travelers"),
+  roadCast: roadCastSchema.optional(),
 }).describe("Progress of the living world on top of the settlement")
 
 export const cameraSaveSchema = z.object({

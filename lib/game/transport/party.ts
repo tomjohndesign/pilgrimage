@@ -6,7 +6,7 @@ import { deriveSeed, makeRng } from "../rng"
 import { animalWalkSpeed, cartOffset, PACK_LEAD, type Animal } from "./assets"
 import { roadCartPose } from "./bridge-guide"
 import { followCart, type CartPose } from "./follow"
-import { convoyBuildingsClear, parkingClear, shrineParking, type ParkingContext, type ShrineParking } from "./navigation"
+import { convoyBuildingsClear, shrineParking, type ParkingContext, type ShrineParking } from "./navigation"
 import { enclaveParking } from "./enclave-parking"
 import type { HorseStanding } from "../horse-standing"
 import { routeLength, routePoint } from "./roadside"
@@ -223,7 +223,10 @@ export function movePartyCart(party: TravelParty, map: GameMap, scale: number, s
     routeDistance = Math.min(routeLength(route), parking.distance + travel)
     pose = followCart(previous, routePoint(route, routeDistance), wheelbase)
     done = routeDistance >= routeLength(route) - 1e-6
-    if (!parkingClear(map, pose, cart.animal, scale, { trees: [] })) return blocked()
+    // Replay the planned route against what its planner checked. The ride up
+    // to the horse-standing is planned for structures only, so a ground check
+    // here wedged companies at the fork forever; a new building still stops it.
+    if (!convoyBuildingsClear(map, pose, cart.animal, scale)) return blocked()
   }
   const animalDistance = Math.hypot(pose.hitch.x - previous.hitch.x, pose.hitch.z - previous.hitch.z)
   cart.animalHeading = animalDistance > 1e-7 ? Math.atan2(pose.hitch.x - previous.hitch.x, pose.hitch.z - previous.hitch.z) : cart.animalHeading
