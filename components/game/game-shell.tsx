@@ -3,6 +3,7 @@
 import { PlayerColorContext } from "./player-color"
 
 import { withTravelParties } from "@/lib/game/travel-parties"
+import { castWithArrivals, EMPTY_ROAD_CAST } from "@/lib/game/road-arrivals"
 import { townResidents } from "@/lib/game/town-residents"
 
 import { groundHeight } from "@/lib/game/map/elevation"
@@ -258,7 +259,7 @@ export function GameShell({
   const labRenown = lab === "relic-line" ? 100000 : 0
   // Identities live outside the canvas so the HUD can name whoever is selected.
   const travelerCount = baseMap ? travelerCountForMap(baseMap, settings.traffic) : 0
-  const roadTravelers = useMemo(
+  const startingCast = useMemo(
     () => {
       if (!baseMap || seed === null) return []
       const cast = generateTravelers(seed, travelerCount)
@@ -267,6 +268,17 @@ export function GameShell({
     },
     [seed, travelerCount, baseMap, lab],
   )
+  // Whoever walks off the map is gone; newcomers walk on in their place. Until
+  // the live sim has reported for this world, a resumed save says who is about.
+  const simulation = useBuildStore(s => s.simulation)
+  const liveCast = useBuildStore(s => s.roadCast)
+  const roadCast = simulation?.world.road === baseMap?.road ? liveCast : activeRestore?.simulation.roadCast ?? EMPTY_ROAD_CAST
+  const roadTravelers = useMemo(() => {
+    const cast = seed === null ? startingCast : castWithArrivals(startingCast, roadCast, seed)
+    // Newcomers to the relic-line lab are as devout as those they replace.
+    return lab === "relic-line" && cast !== startingCast
+      ? cast.map(t => t.attributes.piety === 100 ? t : { ...t, attributes: { ...t.attributes, piety: 100 } }) : cast
+  }, [startingCast, roadCast, seed, lab])
 
   // The relic and the brothers who keep it, fixed per seed like the travelers.
   const relic = useMemo(() => (!started || seed === null ? null : generateRelic(seed)), [seed, started])
@@ -281,7 +293,6 @@ export function GameShell({
   )
   const founders = useMemo(() => (!started || seed === null ? [] : generateMonks(seed)), [seed, started])
   const joinedMonks = useBuildStore(s => s.joinedMonks)
-  const simulation = useBuildStore(s => s.simulation)
   const monks = useMemo(() => [...founders, ...(simulation?.world.road === baseMap?.road ? joinedMonks : [])],
     [founders, joinedMonks, simulation, baseMap?.road])
   const economy = useSettlement(baseMap, monks, relic, activeRestore?.settlement ?? null, masterBuilder)
@@ -366,10 +377,11 @@ export function GameShell({
     road: map?.road,
   })
 
-  // A new cast of travelers invalidates whoever was selected.
+  // A new cast of travelers invalidates whoever was selected; newcomers
+  // arriving on the road do not.
   useEffect(() => {
     useCameraStore.getState().select(null)
-  }, [travelers])
+  }, [startingCast])
 
   return (
     <PlayerColorContext.Provider value={settings.playerColor}><div className="fixed inset-0 overflow-hidden select-none" style={{ backgroundColor: "var(--chrome-surface)" }}>

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { gatheringSitting } from "./party-gathering"
 import { withTravelParties, partyRoadDelta, partyNeedDrain, PARTY_NEED_FLOOR, ANIMAL_NEED_DRAIN } from "./travel-parties"
-import { generateTravelers, TRAVELER_TYPES, type Traveler } from "./travelers"
-import { BEGGAR_DELAY_SECONDS, BEGGAR_RECOVERY_GOLD, createSim, stepSim, type SimState } from "./sim"
+import { ARRIVAL_ID_BASE, generateTravelers, TRAVELER_TYPES, type Traveler } from "./travelers"
+import { castWithArrivals } from "./road-arrivals"
+import { admitCast, BEGGAR_DELAY_SECONDS, BEGGAR_RECOVERY_GOLD, createSim, stepSim, type SimState } from "./sim"
 import { GAME_HOUR_SECONDS } from "./calendar"
 import { DEFAULT_WALK_SPEED } from "./base-person/gait"
 import { BUILD_CATALOG, DEFAULT_BALANCE } from "./balance"
@@ -27,6 +28,8 @@ function fixture(count = 6, direction: 1 | -1 = 1) {
   for (const party of sim.parties.values()) party.transportInitialized = true
   sim.balance = { ...DEFAULT_BALANCE, rules: { ...DEFAULT_BALANCE.rules, hungerDecay: 0, thirstDecay: 0, staminaDecay: 0 } }
   sim.shrineRenown = 10000
+  // An 80-tile loop: the company comes round again rather than leaving the map.
+  sim.loopingRoad = true
   return { map, travelers, sim }
 }
 
@@ -101,6 +104,7 @@ describe("coordinated travel", () => {
     for (const p of map.road) map.tiles[p.z * map.width + p.x] = "path"
     map.tiles[10 * map.width + 24] = crossing
     const sim = createSim(travelers, map)
+    sim.loopingRoad = true
     for (const party of sim.parties.values()) party.transportInitialized = true
     sim.balance = { ...DEFAULT_BALANCE, rules: { ...DEFAULT_BALANCE.rules, staminaDecay: 0, hungerDecay: 0, thirstDecay: 0 } }
     let narrowed = false, reformed = false
@@ -492,6 +496,59 @@ describe("tireless travel", () => {
   })
 })
 
+describe("companies at the map edge", () => {
+  it("leave together, and a new company of the same size walks on in their place", () => {
+    const { map, travelers, sim } = fixture(4)
+    sim.loopingRoad = false
+    const party = sim.parties.get(0)!
+    run(sim, travelers, map, 1)
+    party.progress = 78.9
+    run(sim, travelers, map, 60, () => !sim.parties.has(0))
+    expect(sim.parties.has(0)).toBe(false)
+    expect(travelers.some(t => sim.travelers.has(t.id))).toBe(false)
+    expect([...sim.roadCast.departed].sort()).toEqual([0, 1, 2, 3])
+
+    const cast = castWithArrivals(travelers, sim.roadCast, map.seed!)
+    admitCast(sim, cast, map, sim.relic)
+    expect(cast).toHaveLength(4)
+    expect(cast.every(t => t.id >= ARRIVAL_ID_BASE && t.type.id === "peasant" && t.party?.id === cast[0].id)).toBe(true)
+    expect(new Set(cast.map(t => t.name)).size).toBeGreaterThan(1)
+    const company = sim.parties.get(cast[0].id)!
+    const edge = company.direction === 1 ? 0 : map.road!.length - 1 - 1e-6
+    expect(company.members).toEqual(cast.map(t => t.id))
+    expect(company.formed).toBe(false)
+    for (const t of cast) expect(sim.travelers.get(t.id)!.progress).toBeCloseTo(edge, 5)
+    // They file in from the edge behind the first of them and travel on together.
+    run(sim, cast, map, 20)
+    const inside = cast.map(t => company.direction * (sim.travelers.get(t.id)!.progress - edge))
+    expect(Math.min(...inside)).toBeGreaterThan(0)
+    expect(sim.parties.get(company.id)?.members).toHaveLength(4)
+  })
+
+  it("pulls company wagons off to the horse-standing instead of wedging them at the fork", () => {
+    // Seed 99: three companies once stood at the fork for days, every wagon
+    // blocked on the first step of its ride up the branch.
+    const seed = 99
+    const map = generateMap({ seed })
+    const travelers = withTravelParties(generateTravelers(seed, 40), seed)
+    const sim = createSim(travelers, map)
+    // The same companies coming round again, as when they were found wedged.
+    sim.loopingRoad = true
+    const wedged = new Map<number, number>(), parked = new Set<number>()
+    for (let i = 0; i < 3 * 3600; i++) {
+      stepSim(sim, travelers, map, DEFAULT_WALK_SPEED, .5)
+      for (const party of sim.parties.values()) {
+        const cart = party.transport
+        const stuck = cart?.phase === "parking" && cart.recovery
+        wedged.set(party.id, stuck ? (wedged.get(party.id) ?? 0) + .5 : 0)
+        if (cart?.phase === "parked") parked.add(party.id)
+      }
+    }
+    expect(Math.max(0, ...wedged.values())).toBeLessThan(60)
+    expect(parked.size).toBeGreaterThan(0)
+  }, 120000)
+})
+
 describe("beggars leave their company", () => {
   it("breaks up a company whose shared purse runs dry, and each beggar keeps to themself after recovering and reloading", () => {
     const { map, travelers, sim } = fixture(6)
@@ -668,7 +725,8 @@ describe("shared provisions and purse", () => {
         party.transport = { style: "bench", animal: "ox", seats: [], phase: "road", pose: { x: 0, z: 0, heading: 0, hitch: { x: 0, z: 0 }, distance: 0 },
           progress: 0, distance: 0, animalDistance: 0, animalHeading: 0, retry: 0 }
       }
-      run(sim, travelers, map, 120)
+      // Short of the map edge, where they would leave the map for good.
+      run(sim, travelers, map, 30)
       return sim.travelers.get(0)!.hunger
     }
     const alone = hungerAfter(1), company = hungerAfter(12), wagon = hungerAfter(12, true)

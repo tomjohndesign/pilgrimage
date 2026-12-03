@@ -201,6 +201,8 @@ export const TRAVELER_TYPES: Record<TravelerTypeId, TravelerTypeDef> = {
 const HUNGER: StatRange = { min: 100, max: 100 }
 const THIRST: StatRange = { min: 100, max: 100 }
 const STAMINA: StatRange = { min: 100, max: 100 }
+/** Spirits of someone newly on the road, at the start or arriving from beyond the map. */
+export const STARTING_HAPPINESS: StatRange = { min: 60, max: 90 }
 
 const FIRST_NAMES = {
   Male: [
@@ -345,7 +347,7 @@ export function generateTravelers(seed: number, count: number): Traveler[] {
         BYNAMES[Math.floor(rng() * BYNAMES.length)]
       }`,
       type,
-      attributes: rollAttributes(rng, type, rollStat(makeRng(deriveSeed(seed, i + 130363)), { min: 60, max: 90 })),
+      attributes: rollAttributes(rng, type, rollStat(makeRng(deriveSeed(seed, i + 130363)), STARTING_HAPPINESS)),
       offset: rng(),
       direction: rng() < 0.5 ? 1 : -1,
       pace: type.paceMin + rng() * (type.paceMax - type.paceMin),
@@ -354,16 +356,37 @@ export function generateTravelers(seed: number, count: number): Traveler[] {
   return travelers
 }
 
+/**
+ * Newcomers who walk onto the map once the starting cast has begun to leave.
+ * IDs climb in pairs from here, clear of the road cast, squires (1,000,000+)
+ * and town households (2,000,000+): a newcomer is even, and a knight's squire
+ * takes the odd ID after them.
+ */
+export const ARRIVAL_ID_BASE = 3_000_000
+
+/** A stranger arriving from beyond the map: a new name, body, purse, faith,
+ * skills and age, rolled from the seed and their own ID so a save rebuilds them.
+ * The calling is chosen by whoever they replace on the road. */
+export function generateArrival(seed: number, id: number, type: TravelerTypeDef, direction: 1 | -1): Traveler {
+  const rng = makeRng(deriveSeed(seed ^ 0x4e455743, id))
+  const firstNames = FIRST_NAMES[travelerBodyType(seed, type.id, id)]
+  const name = `${type.id === "friar" ? "Brother " : type.id === "nun" ? "Sister " : ""}${firstNames[Math.floor(rng() * firstNames.length)]} ${
+    BYNAMES[Math.floor(rng() * BYNAMES.length)]}`
+  const happiness = rollStat(rng, STARTING_HAPPINESS)
+  return { id, name, type, attributes: rollAttributes(rng, type, happiness), offset: direction === 1 ? 0 : 1, direction,
+    pace: type.paceMin + rng() * (type.paceMax - type.paceMin) }
+}
+
 /** Reserve a separate ID range so traffic growth never changes an attendant's
  * identity or collides with road travelers and the founding town households. */
 export function generateSquire(seed: number, knight: Traveler): Traveler {
-  const id = 1_000_000 + knight.id
+  const id = knight.id >= ARRIVAL_ID_BASE ? knight.id + 1 : 1_000_000 + knight.id
   const rng = makeRng(deriveSeed(seed ^ 0x53515549, knight.id))
   const firstNames = FIRST_NAMES.Male
   const first = Math.floor(rng() * firstNames.length), byname = BYNAMES[Math.floor(rng() * BYNAMES.length)]
   const name = `${firstNames[first]} ${byname}` === knight.name
     ? `${firstNames[(first + 1) % firstNames.length]} ${byname}` : `${firstNames[first]} ${byname}`
   return { id, knightId: knight.id, name, type: TRAVELER_TYPES.squire,
-    attributes: { ...rollAttributes(rng, TRAVELER_TYPES.squire, rollStat(rng, { min: 60, max: 90 })), age: rollStat(rng, { min: 16, max: 25 }) },
+    attributes: { ...rollAttributes(rng, TRAVELER_TYPES.squire, rollStat(rng, STARTING_HAPPINESS)), age: rollStat(rng, { min: 16, max: 25 }) },
     offset: knight.offset, direction: knight.direction, pace: 1 }
 }

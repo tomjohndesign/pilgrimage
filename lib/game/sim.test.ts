@@ -14,7 +14,9 @@ import { BRIDGE_RISE } from "./map/bridges"
 import { parseAsciiMap } from "./map/prototype-map"
 import { TILE_HEIGHT, type TerrainId } from "./map/terrain"
 import { tileAt, tileToWorldX, tileToWorldZ, worldToTileX, worldToTileZ, type GameMap } from "./map/types"
+import { castWithArrivals } from "./road-arrivals"
 import {
+  admitCast,
   createSim,
   BEGGAR_DELAY_SECONDS,
   BEGGAR_RECOVERY_GOLD,
@@ -26,6 +28,8 @@ import {
   type SimState,
 } from "./sim"
 import {
+  ARRIVAL_ID_BASE,
+  STARTING_HAPPINESS,
   TRAVELER_TYPES,
   type Traveler,
   type TravelerAttributes,
@@ -221,11 +225,12 @@ describe("stepSim", () => {
     sim.balance = structuredClone(DEFAULT_BALANCE)
     const s = sim.travelers.get(0)!
     const hour = GAME_DAY_SECONDS / 24
-    stepSim(sim, travelers, map, 1, hour)
+    // Standing still: an hour's stride would carry them off the map for good.
+    stepSim(sim, travelers, map, 0, hour)
     expect([s.hunger, s.thirst, s.stamina]).toEqual([79.625, 79.25, 80])
 
     Object.assign(sim.balance.rules, { hungerDecay: 2, thirstDecay: 6, staminaDecay: 10 })
-    stepSim(sim, travelers, map, 1, hour)
+    stepSim(sim, travelers, map, 0, hour)
     expect([s.hunger, s.thirst, s.stamina]).toEqual([77.625, 73.25, 80])
   })
 
@@ -332,24 +337,54 @@ describe("stepSim", () => {
       makeTraveler(0, "pilgrim", { hunger: 0, thirst: 100 }, 0.2),
       makeTraveler(1, "vendor", {}, 0.7),
     ]
-    const sim = createSim(travelers, map)
+    const sim = createSim(travelers, map); sim.loopingRoad = true // a short loop: walkers come round again
     const buyer = sim.travelers.get(0)!
 
     expect(runUntil(sim, travelers, map, () => buyer.activity === "seeking", 2)).toBe(true)
     expect(runUntil(sim, travelers, map, () => buyer.hunger > 50, 60)).toBe(true)
   })
 
-  it.each([1, -1] as const)("keeps walking with empty needs and no vendors, including past the map edge (direction %i)", direction => {
+  it.each([1, -1] as const)("keeps walking with empty needs and no vendors until they walk off the map (direction %i)", direction => {
     const map = makeMap()
-    const traveler = makeTraveler(0, "pilgrim", { hunger: 0, thirst: 0, stamina: 100 }, direction === 1 ? 0.99 : 0.01)
+    const traveler = makeTraveler(0, "pilgrim", { hunger: 0, thirst: 0, stamina: 100 }, direction === 1 ? 0.9 : 0.1)
     traveler.direction = direction
     const sim = createSim([traveler], map), s = sim.travelers.get(0)!
-    const length = map.road!.length - 1, start = s.progress
-    for (let i = 0; i < 20; i++) stepSim(sim, [traveler], map, 1, 0.1)
-    expect(s.progress).toBeCloseTo((start + direction * 2 * MIN_WEARY_SPEED + length) % length)
-    expect(s.targetId).toBeNull()
-    expect(s.hunger).toBe(0)
-    expect(s.thirst).toBe(0)
+    let steps = 0
+    while (sim.travelers.has(0) && steps++ < 200) {
+      stepSim(sim, [traveler], map, 1, 0.1)
+      if (!sim.travelers.has(0)) break
+      expect(s.activity).toBe("walking")
+      expect(s.targetId).toBeNull()
+      expect(s.hunger).toBe(0)
+    }
+    // Gone for good; a newcomer of the same calling will take their place.
+    expect(sim.travelers.has(0)).toBe(false)
+    expect(sim.roadCast.departed).toEqual([0])
+    expect(sim.roadCast.arrivals).toMatchObject([{ slot: 0, calling: "pilgrim", id: ARRIVAL_ID_BASE }])
+  })
+
+  it("replaces a walker who leaves the map with a new character walking on from an edge", () => {
+    const map = makeMap()
+    const length = map.road!.length - 1
+    const base = [makeTraveler(0, "peasant", { hunger: 3, thirst: 2, happiness: 1, stamina: 100 }, 0.95)]
+    const sim = createSim(base, map)
+    let cast = base
+    expect(runUntil(sim, cast, map, () => !sim.travelers.has(0), 10)).toBe(true)
+    cast = castWithArrivals(base, sim.roadCast, map.seed!)
+    admitCast(sim, cast, map, sim.relic)
+    expect(cast).toHaveLength(1)
+    const [newcomer] = cast
+    expect(newcomer.id).toBeGreaterThanOrEqual(ARRIVAL_ID_BASE)
+    expect(newcomer.type.id).toBe("peasant")
+    const s = sim.travelers.get(newcomer.id)!
+    expect(s.progress).toBe(newcomer.direction === 1 ? 0 : length)
+    expect([s.hunger, s.thirst, s.stamina]).toEqual([100, 100, 100])
+    expect(s.happiness).toBeGreaterThanOrEqual(STARTING_HAPPINESS.min)
+    // The same seed and history always brings the same stranger.
+    expect(castWithArrivals(base, sim.roadCast, map.seed!)[0]).toBe(newcomer)
+    const start = s.progress
+    for (let i = 0; i < 10; i++) stepSim(sim, cast, map, 1, 0.1)
+    expect(newcomer.direction * (s.progress - start)).toBeGreaterThan(0.5)
   })
 
   it("passes an off-road vendor to buy from an available trader farther along the road", () => {
@@ -373,7 +408,7 @@ describe("stepSim", () => {
   it("has vendors set up shop beside the path, then pack up and move on", () => {
     const map = makeMap()
     const travelers = [makeTraveler(1, "vendor", { stamina: 100, hunger: 100, thirst: 100 })]
-    const sim = createSim(travelers, map)
+    const sim = createSim(travelers, map); sim.loopingRoad = true // a short loop: walkers come round again
     const s = sim.travelers.get(1)!
 
     expect(runUntil(sim, travelers, map, () => s.activity === "vending", GAME_DAY_SECONDS / 2)).toBe(true)
@@ -648,7 +683,7 @@ describe("danger on the road", () => {
   it("turns the faint-hearted back in the dark, hurrying the way they came", () => {
     const map = makeDarkMap()
     const travelers = [makeTraveler(0, "minstrel", { hunger: 100, thirst: 100 }, 0.1)]
-    const sim = createSim(travelers, map)
+    const sim = createSim(travelers, map); sim.loopingRoad = true // a short loop: walkers come round again
     const s = sim.travelers.get(0)!
     let sawFleeing = false
     expect(
@@ -674,7 +709,7 @@ describe("danger on the road", () => {
     const map = makeDarkMap()
     const run = () => {
       const travelers = [makeTraveler(3, "pilgrim", { hunger: 100, thirst: 100 }, 0.2)]
-      const sim = createSim(travelers, map)
+      const sim = createSim(travelers, map); sim.loopingRoad = true // a short loop: walkers come round again
       for (let i = 0; i < 400; i++) stepSim(sim, travelers, map, 1, 0.1)
       const s = sim.travelers.get(3)!
       return [s.fled, s.direction, s.progress, s.rolls]
@@ -688,7 +723,7 @@ describe("danger on the road", () => {
       let fled = 0
       for (let id = 0; id < 12; id++) {
         const travelers = [makeTraveler(id, type, { hunger: 100, thirst: 100, stamina: 100 }, 0.1)]
-        const sim = createSim(travelers, map)
+        const sim = createSim(travelers, map); sim.loopingRoad = true // a short loop: walkers come round again
         for (let i = 0; i < 300; i++) stepSim(sim, travelers, map, unitRoadSpeed(travelers[0]), 0.1)
         fled += sim.travelers.get(id)!.fled
       }
@@ -1278,7 +1313,7 @@ describe("walking back to the road after a building is placed", () => {
     for (const p of map.road!) map.tiles[p.z * width + p.x] = "path"
     const minstrel: Traveler = { id: 0, name: "M", type: TRAVELER_TYPES.minstrel, direction: 1, pace: 1, offset: 20 / (width - 1),
       attributes: { happiness: 80, age: 30, gold: 5, piety: 30, status: 50, hunger: 100, thirst: 100, stamina: 100, jobless: false, skills: [] } }
-    const sim = createSim([minstrel], map)
+    const sim = createSim([minstrel], map); sim.loopingRoad = true // a short loop: walkers come round again
     const s = sim.travelers.get(0)!
     const spot = { x: tileToWorldX(map, pitch.x), y: 0, z: tileToWorldZ(map, pitch.z) }
     Object.assign(s, { x: spot.x, z: spot.z, spot, activity: "performing", timer: .05, walkFrom: null, offRoadRoute: null })

@@ -60,6 +60,7 @@ function watchLine(sim: SimState, travelers: Traveler[], map: GameMap, seconds: 
 describe("the line at the relic", () => {
   it("keeps moving with companies and single walkers coming round together", () => {
     const { map, travelers, sim } = relicRoad([5, 3], 6)
+    sim.loopingRoad = true // the same people come round again on this short road
     const longest = watchLine(sim, travelers, map, 20 * 60)
     expect(longest).toBeLessThanOrEqual(20)
     // Everyone has been round more than once, companies included.

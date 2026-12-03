@@ -20,6 +20,7 @@ describe("city stress fixture", () => {
     const map = createBenchmarkCity({ width: 512, depth: 512, tiles: Array(512 * 512).fill("forest"), buildings: [], seed: 12345 })
     map.footpaths = createFootpaths(map)
     const people = generateTravelers(12345, 120), sim = createSim(people, map)
+    sim.loopingRoad = true // count the same 120 people throughout
     let roadSamples = 0, maxRoadDeviation = 0
     for (let tick = 0; tick < 200; tick++) {
       const before = structuredClone([...sim.travelers.values()])

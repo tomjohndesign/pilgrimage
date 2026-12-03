@@ -89,7 +89,8 @@ import {
 } from "./map/types"
 import { holdsNerve, takesTrack, type RouteState } from "./route-choice"
 import { deriveSeed, makeRng, SEED_STREAM } from "./rng"
-import { TRAVELER_TYPES, type Traveler } from "./travelers"
+import { ARRIVAL_ID_BASE, TRAVELER_TYPES, type Traveler } from "./travelers"
+import { EMPTY_ROAD_CAST, replaceDepartures, type RoadCast } from "./road-arrivals"
 
 /**
  * The living layer on top of traveler identity: a game clock ticks, needs decay
@@ -517,6 +518,14 @@ export interface SimState {
   travelers: Map<number, SimTraveler>
   monkJobs: Record<number, MonkJob>
   joinedMonks: Map<number, Monk>
+  /** Who has walked off the map for good, and the newcomers who replaced them. */
+  roadCast: RoadCast
+  /** IDs gone from the world but still in the identity list until the cast catches up. */
+  leaving: Set<number>
+  /** A closed loop: walkers reaching one end come back on at the other as
+   * themselves. Only for fixtures on a short road. In the game the road leads
+   * off the map and whoever reaches its end leaves for good. */
+  loopingRoad?: boolean
   /** Game time in days since the sim began (fractional). */
   time: number
   /** Danger per tile, indexed like the map's tiles; what encounters roll against. */
@@ -862,6 +871,8 @@ export function createSim(
     world: map,
     monkJobs: {},
     joinedMonks: new Map(),
+    roadCast: EMPTY_ROAD_CAST,
+    leaving: new Set(),
     shrineRenown: 0,
     balance: DEFAULT_BALANCE,
     visits: 0,
@@ -958,6 +969,45 @@ export function createSim(
     if (actor) placeResident(actor, map, resident)
   }
   return sim
+}
+
+/**
+ * Bring the simulation in line with the cast: everyone new gets a life, anyone
+ * no longer in it is dropped, and those who walked off the map stay gone while
+ * the cast catches up. Newcomers from beyond the map walk on at its edge.
+ * `prepare` sees each new person before they join (the staffed demo places its
+ * residents there).
+ */
+export function admitCast(sim: SimState, travelers: readonly Traveler[], map: GameMap,
+  relic: RelicStats, prepare?: (state: SimTraveler) => void): void {
+  const present = new Set(travelers.map(t => t.id))
+  for (const id of sim.leaving) if (!present.has(id)) sim.leaving.delete(id)
+  const missing = travelers.filter(t => !sim.travelers.has(t.id) && !sim.joinedMonks.has(t.id) && !sim.leaving.has(t.id))
+  if (missing.length) {
+    const fresh = createSim(missing, map, [], relic)
+    for (const [id, traveler] of fresh.travelers) { prepare?.(traveler); sim.travelers.set(id, traveler) }
+    // Companies formed for the new cast travel on, already in formation.
+    for (const [id, party] of fresh.parties) if (!sim.parties.has(id)) sim.parties.set(id, party)
+    enterFromMapEdge(fresh, map)
+  }
+  for (const [id, s] of sim.travelers) if (!present.has(id)) { s.buildingTask = undefined; sim.travelers.delete(id) }
+}
+
+/** Newcomers step onto the road at the edge they come from (a lone walker's
+ * offset already puts them there). A company files in behind its first member
+ * rather than appearing already strung out across the edge. */
+function enterFromMapEdge(fresh: SimState, map: GameMap) {
+  const length = map.road!.length - 1
+  const edge = (direction: 1 | -1) => direction === 1 ? 0 : length - 1e-6
+  const place = (s: SimTraveler, progress: number) => {
+    s.progress = progress
+    Object.assign(s, roadWorldPoint(map, progress, s.lane))
+  }
+  for (const party of fresh.parties.values()) {
+    if (party.members[0] < ARRIVAL_ID_BASE) continue
+    party.progress = edge(party.direction); party.headTile = Math.floor(party.progress); party.formed = false
+    for (const id of party.members) place(fresh.travelers.get(id)!, party.progress)
+  }
 }
 
 /**
@@ -1210,6 +1260,23 @@ function routeState(t: Traveler, s: SimTraveler): RouteState {
 
 function nextRoll(s: SimTraveler): number {
   return roll(s.id, s.rolls++)
+}
+
+/**
+ * Walking off either end of the road is leaving the world: these people (one
+ * walker, or a whole company at once) are gone for good, and the cast records
+ * the newcomers who will walk on in their place. See {@link admitCast}.
+ */
+function leaveMap(sim: SimState, people: readonly SimTraveler[], identities: ReadonlyMap<number, Traveler>, party?: TravelParty) {
+  const leaving = people.flatMap(s => identities.get(s.id) ?? [])
+  sim.roadCast = replaceDepartures(sim.roadCast, leaving, sim.seed)
+  for (const s of people) { sim.travelers.delete(s.id); sim.leaving.add(s.id) }
+  if (party) sim.parties.delete(party.id)
+}
+
+/** Only those still on their way somewhere leave; settlers keep to the map. */
+function canLeaveMap(sim: SimState, s: SimTraveler) {
+  return !sim.loopingRoad && !s.home && !s.employer
 }
 
 /**
@@ -2154,10 +2221,13 @@ function stepTravelParties(sim: SimState, travelers: Traveler[], map: GameMap, d
     party.speed = easeSpeed(party.speed, target, dt, movement.acceleration)
     if (party.speed < 1e-6) party.speed = 0
     let blocked = false
+    const headBefore = cart ? cart.progress : party.progress
     if (cart) {
       if (party.speed > 0 && !movePartyCart(party, map, characterScale, party.speed, dt)) { blocked = true; party.speed = 0 }
       party.progress = cart.progress
     } else party.progress = wrap(party.progress + party.direction * party.speed * dt)
+    // The head walking off the map takes the whole company with it.
+    if (Math.abs(party.progress - headBefore) > length / 2 && members.every(s => canLeaveMap(sim, s))) { leaveMap(sim, members, identities, party); continue }
     // Once per road tile: trouble for the head, bridges along the column, and a
     // footprint covering the road ahead, which the whole company walks around.
     const tile = Math.floor(party.progress)
@@ -2456,6 +2526,7 @@ export function stepSim(
   let pastureObstacles: StallRoute["obstacles"] | undefined
   // Open taverns, read once: the per-person check below must not allocate.
   const tavernCounters = counters.filter(b => b.buildType === "tavern")
+  const identities = travelerIdentities(travelers)
 
   for (const t of travelers) {
     const ordinal = t.type.id !== "vendor" && t.type.id !== "knight" ? explorerRank++ : -1
@@ -3442,6 +3513,7 @@ export function stepSim(
           s.activity === "seeking"
             ? Math.max(0, Math.min(length, next))
             : ((next % length) + length) % length
+        if (s.activity !== "seeking" && (next < 0 || next >= length) && canLeaveMap(sim, s)) { leaveMap(sim, [s], identities); continue }
         const after = Math.floor(s.progress)
         if (after !== before && s.activity === "walking") {
           // A new road tile: a track mouth to consider, or trouble to meet.

@@ -89,9 +89,11 @@ describe("cart-only turning simulations", () => {
     const travelers=generateTravelers(81,3)
     travelers.forEach((t,i)=>{t.id=i;t.type=[TRAVELER_TYPES.knight,TRAVELER_TYPES.pilgrim,TRAVELER_TYPES.peasant][i];t.direction=direction;t.offset=(direction===1?0.1:road.length-1.1)/(road.length-1)})
     const sim=createSim(travelers,map)
-    for(const s of sim.travelers.values()) Object.assign(s,{timer:10000,piety:0,visitCooldown:10000,hunger:100,thirst:100,stamina:100})
     let deckSamples=0,rampSamples=0
     for(let tick=0;tick<2200;tick++) {
+      // Keep everyone on the road: needs sending them to water would take
+      // them off the bridge.
+      for(const s of sim.travelers.values()) Object.assign(s,{timer:10000,piety:0,visitCooldown:10000,hunger:100,thirst:100,stamina:100})
       const before=new Map([...sim.travelers].map(([id,s])=>[id,{x:s.x,y:s.y,z:s.z,progress:s.progress}]))
       stepSim(sim,travelers,map,1,0.05)
       for(const s of sim.travelers.values()) {

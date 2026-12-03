@@ -49,6 +49,11 @@ export function captureSimulation(sim: SimState, treeModel: TreeModel): Simulati
     travelers: [...travelers.values()].map(captureTraveler),
     partyGold: [...parties.values()].filter(party => party.provisioned).map(party => [party.id, Math.max(0, party.gold)]),
     joinedMonks: [...sim.joinedMonks].map(([travelerId, monk]) => ({ travelerId, monk: captureMonk(monk) })),
+    roadCast: {
+      departed: [...sim.roadCast.departed],
+      arrivals: sim.roadCast.arrivals.map(arrival => ({ ...arrival, ...(arrival.party ? { party: { ...arrival.party } } : {}) })),
+      nextId: sim.roadCast.nextId,
+    },
   }
 }
 
@@ -92,6 +97,8 @@ export function restoreSimulation(sim: SimState, save: SimulationSave, travelers
   const roadLength = map.road ? map.road.length - 1 : 0
   const treeFits = (index: number) => treeCount === undefined || index < treeCount
 
+  // The cast this sim was built from already reflects these; keep the record going.
+  if (save.roadCast) sim.roadCast = structuredClone(save.roadCast)
   sim.monkJobs = { ...save.monkJobs }
   sim.time = save.time
   sim.visits = save.visits
