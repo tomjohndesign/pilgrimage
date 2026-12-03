@@ -69,6 +69,7 @@
       "waterDepth": 0.4,
       "edgeWidth": 0.045,
       "edgeStrength": 0.7,
+      "backEdgeWidth": 0.06,
       "shimmerCoverage": 0.45,
       "shimmerSize": 6.0,
       "shimmerSpeed": 0.5,
