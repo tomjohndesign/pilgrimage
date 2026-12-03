@@ -1,7 +1,19 @@
 {
-  "lastProcessedCommit": "f74393729ffc4dbbc28265ed0bf8aa541181dd03",
-  "releaseCount": 275,
+  "lastProcessedCommit": "506504d4a2329eeeec23c18495547c62e15654ee",
+  "releaseCount": 277,
   "releases": [
+    {
+      "version": "0.0.291",
+      "title": "Release 0.0.291",
+      "summary": "Clear construction scaffolds when a site finishes between polls (#311)",
+      "commit": "506504d4a2329eeeec23c18495547c62e15654ee"
+    },
+    {
+      "version": "0.0.290",
+      "title": "Release 0.0.290",
+      "summary": "Give cliffs a hard border where their wall faces away (#312)",
+      "commit": "d4d3c6475532aa6f202de627c4bc9e663e115afa"
+    },
     {
       "version": "0.0.289",
       "title": "Release 0.0.289",
