@@ -1,7 +1,13 @@
 {
-  "lastProcessedCommit": "439ef1bb4b694199e9613a602bc1755f8f7f7dde",
-  "releaseCount": 278,
+  "lastProcessedCommit": "f440d59118a12e5b7f5f7b5248cda3f1c336eed0",
+  "releaseCount": 279,
   "releases": [
+    {
+      "version": "0.0.293",
+      "title": "Release 0.0.293",
+      "summary": "Draw more visitors to the finished church (#314)",
+      "commit": "f440d59118a12e5b7f5f7b5248cda3f1c336eed0"
+    },
     {
       "version": "0.0.292",
       "title": "Release 0.0.292",
