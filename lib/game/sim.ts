@@ -7,7 +7,7 @@ import { seekCoopEggs, stepCoopKeeper, releaseCoopEggs, type CoopEggTask } from 
 import { findGatheringPlace, gatheringHeading, gatheringPlaceOpen, GATHERING_ROUTE_LIMIT } from "./party-gathering"
 import { MAIN_ROAD_WALK_LANES } from "./map/road-width"
 import { seekPenFood, stepPenFood, type PenFoodVisit } from "./pen-food"
-import { shrineDonationMultiplier } from "./shrine-upgrade"
+import { shrineDonationMultiplier, shrineFaithDraw } from "./shrine-upgrade"
 import { fordSpeedAt } from "./map/fords"
 import { ensurePartyTransport, stepPartyPacks, stepPackParking, seatParty, parkParty, parkPartyPacks, movePartyCart, turnPartyCart } from "./transport/party"
 import { currentStanding, standingCentre, type StandingCache } from "./horse-standing"
@@ -2164,9 +2164,10 @@ function stepTravelParties(sim: SimState, travelers: Traveler[], map: GameMap, d
       party.cooldown = 45; party.decisions++
       const renown = sim.shrineRenown + sim.visits * sim.balance.rules.visitRenown
       const shrineCounters = counters.filter(b => b.owner !== "independent")
+      const faithDraw = shrineFaithDraw(map, sim.balance)
       const chance = members.reduce((sum, s) => sum + visitChance({ ...identities.get(s.id)!.attributes,
         piety: s.piety, hunger: shrineCounters.length ? s.hunger : 100, thirst: s.thirst, stamina: s.stamina },
-        sim.relic, renown, sim.balance, 0, identities.get(s.id)!.type.id), 0) / members.length
+        sim.relic, renown, sim.balance, 0, identities.get(s.id)!.type.id, faithDraw), 0) / members.length
       const rng = makeRng(deriveSeed(sim.seed ^ party.id, 0x56495349 + party.decisions))
       const persuaded = chance + (1 - chance) * roadsideEvangelism(map)
       if (rng() < persuaded) {
@@ -2309,7 +2310,7 @@ function tryRoadVisit(sim: SimState, s: SimTraveler, t: Traveler, map: GameMap,
   const socialChance = socialNeed ? (HAPPINESS_THRESHOLD - s.happiness) / HAPPINESS_THRESHOLD : 0
   const ordinaryChance = visitChance({ ...t.attributes, piety: s.piety,
     hunger: served ? s.hunger : 100, thirst: s.thirst, stamina: s.stamina },
-    sim.relic, renown, sim.balance, 0, t.type.id)
+    sim.relic, renown, sim.balance, 0, t.type.id, shrineFaithDraw(map, sim.balance))
   s.visitCooldown = 5
   const decision = nextRoll(s)
   const ordinaryVisit = partyVisit || decision < Math.max(socialChance, ordinaryChance)
@@ -2333,7 +2334,7 @@ function tryRoadVisit(sim: SimState, s: SimTraveler, t: Traveler, map: GameMap,
   const marketBay = isVendor && s.marketParking?.walking ? {
     x: worldToTileX(map, s.marketParking.parked.hitch.x), z: worldToTileZ(map, s.marketParking.parked.hitch.z),
   } : undefined
-  const visit = wantsVisit ? shrineVisitPlan(map, s.id, s.visits, occupiedSeats, marketBay ?? from, partyVisit ? false : undefined, sim.shrineKeeperReady) : null
+  const visit = wantsVisit ? shrineVisitPlan(map, s.id, s.visits, occupiedSeats, marketBay ?? from, undefined, sim.shrineKeeperReady) : null
   let visitRoute = visit?.route ?? null
   if (visitRoute && marketBay && from) {
     // A keeper already at the counter leaves through the stall's entrance.

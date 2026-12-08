@@ -1232,8 +1232,10 @@ describe("houses, counters and posts", () => {
     expect(s.visits).toBe(0)
   })
 
-  it("keeps trading until the shrine keeper is ready, then visits and returns to the same stall", () => {
+  it("keeps trading until the chapel keeper is ready, then visits and returns to the same stall", () => {
     const { map, traveler } = fixture()
+    // A chapel has no prayer floor, so the relic is the only reason to leave the stall.
+    map.buildings[0] = { ...map.buildings[0], w: 2, d: 2 }
     const def = BUILD_CATALOG.find(b => b.id === "market")!
     map.buildings.push({ ...def, id: "market-0", buildType: "market", x: 13, z: 6 })
     const vendor = { ...traveler(8), type: TRAVELER_TYPES.vendor, offset: 8 / 29 }
@@ -1517,8 +1519,23 @@ it("lets nobody join the relic line while the keeper is away", () => {
   const people = Array.from({ length: 4 }, (_, id) => devout(traveler(id)))
   const sim = createEstablishedShrine(people, map, holy)
   sim.shrineKeeperReady = false
+  let prayed = 0
+  run(sim, people, map, 16, () => {
+    expect([...sim.travelers.values()].filter(s => s.shrineSeat?.startsWith("queue-"))).toHaveLength(0)
+    prayed = Math.max(prayed, [...sim.travelers.values()].filter(s => s.shrineSeat?.startsWith("prayer-")).length)
+    return false
+  })
+  // The church's nave still takes them for private prayer, which needs no keeper.
+  expect(prayed).toBeGreaterThan(0)
+})
+
+it("turns visitors away from a chapel while the keeper is away", () => {
+  const { map, traveler } = fixture()
+  map.buildings[0] = { ...map.buildings[0], w: 2, d: 2 }
+  const people = Array.from({ length: 4 }, (_, id) => devout(traveler(id)))
+  const sim = createEstablishedShrine(people, map, holy)
+  sim.shrineKeeperReady = false
   run(sim, people, map, 16)
-  expect([...sim.travelers.values()].filter(s => s.shrineSeat?.startsWith("queue-"))).toHaveLength(0)
   for (const s of sim.travelers.values()) {
     expect(s.shrineSeat).toBeUndefined()
     expect(s.activity).toBe("walking")

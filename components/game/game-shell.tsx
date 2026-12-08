@@ -36,6 +36,7 @@ import { playQuery } from "@/lib/game/save/url"
 import { generateMonks } from "@/lib/game/monks"
 import { tileToWorldX, tileToWorldZ } from "@/lib/game/map/types"
 import { generateRelic, visitChance } from "@/lib/game/relic"
+import { shrineFaithDraw } from "@/lib/game/shrine-upgrade"
 import { roadsideEvangelism } from "@/lib/game/monk-evangelism"
 import { generateTravelers, travelerCountForMap } from "@/lib/game/travelers"
 import type { PlayLab } from "@/lib/game/save/url"
@@ -318,8 +319,9 @@ export function GameShell({
     return () => clearInterval(timer)
   }, [map])
   const relicTraffic = useMemo(
-    () => (relic ? Math.round(travelers.reduce((sum, t) => sum + visitChance(t.attributes, relic.stats, renown?.total ?? 0, economy.balance, evangelism, t.type.id), 0)) : 0),
-    [travelers, relic, renown, economy.balance, evangelism],
+    () => (relic ? Math.round(travelers.reduce((sum, t) => sum + visitChance(t.attributes, relic.stats, renown?.total ?? 0, economy.balance, evangelism, t.type.id,
+      map ? shrineFaithDraw(map, economy.balance) : undefined), 0)) : 0),
+    [travelers, relic, renown, economy.balance, evangelism, map],
   )
 
   // The camera's pan clamp follows the loaded map's extent, and a new world

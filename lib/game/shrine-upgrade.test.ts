@@ -1,7 +1,7 @@
 import { assignBuildingTask, isComplete, stepBuildingTask, type Worker } from "./construction"
 import { churchWingGates } from "./church-additions"
 import { generateMonks } from "./monks"
-import { generateRelic } from "./relic"
+import { CHAPEL_FAITH_DRAW, generateRelic, visitChance } from "./relic"
 import { MONK_BUILD_RATE } from "./build-labour"
 import { constructionParts } from "./building-art/construction"
 import { createSim, stepSim } from "./sim"
@@ -15,7 +15,7 @@ import { shrineVisitPlan, shrineExitPlan, shrineDonation, relicQueueSpacing, shr
 import { shrineStructureParts } from "./building-art/shrine-geometry"
 import { monkWander } from "./monk-wander"
 import { processionGrounds } from "./relic-procession"
-import { CHURCH_COST, CHURCH_RENOWN_BONUS, churchPlan, churchDevelopmentPlot, shrineDonationMultiplier, shrineMonkCapacity } from "./shrine-upgrade"
+import { CHURCH_COST, CHURCH_RENOWN_BONUS, churchPlan, churchDevelopmentPlot, shrineDonationMultiplier, shrineFaithDraw, shrineMonkCapacity } from "./shrine-upgrade"
 import { purchaseStructure, placementError, completeConstruction, upgradeChurch, createSettlement, settlementMap, settlementRenown } from "./settlement"
 import { enclaveHousing, vacantMonkBed } from "./housing"
 import { captureSettlement, restoreSettlement } from "./save/settlement"
@@ -306,6 +306,34 @@ describe("chapel progression", () => {
     for (let bed = vacantMonkBed(upgraded, joined); bed; bed = vacantMonkBed(upgraded, joined)) joined.push({ home: bed.home, bedSlot: bed.slot })
     expect(joined).toHaveLength(4)
     expect(vacantMonkBed(upgraded, joined)).toBeUndefined()
+  })
+
+  it("draws more of the faithful once the church is finished", () => {
+    const chapel = fixture()
+    const { settlement } = upgradeChurch({ ...createSettlement(), resources: { ...CHURCH_COST } }, chapel)
+    const building = settlementMap(chapel, settlement), church = settlementMap(chapel, completeConstruction(settlement))
+    expect(shrineFaithDraw(chapel)).toBe(CHAPEL_FAITH_DRAW)
+    expect(shrineFaithDraw(building)).toBe(CHAPEL_FAITH_DRAW)
+    expect(shrineFaithDraw(church)).toBe(DEFAULT_BALANCE.rules.churchFaithDraw)
+    const pilgrim = { happiness: 80, age: 30, gold: 10, piety: 60, status: 0, hunger: 100, thirst: 100, stamina: 100, jobless: false, skills: [] }
+    const obscure = { sanctity: 10, spectacle: 10, doubt: 0 }
+    // The chapel keeps its earlier pull; the church adds its own, beyond renown.
+    expect(visitChance(pilgrim, obscure, 10)).toBeCloseTo(.1 + .9 * .6 * .5)
+    expect(visitChance(pilgrim, obscure, 10, DEFAULT_BALANCE, 0, undefined, shrineFaithDraw(church)))
+      .toBeCloseTo(.1 + .9 * .6 * DEFAULT_BALANCE.rules.churchFaithDraw)
+  })
+
+  it("lets visitors pray in the church's nave while no keeper shows the relic", () => {
+    const chapel = fixture(), church = { ...chapel, buildings: [churchPlan(chapel)!] }
+    expect(shrineVisitPlan(chapel, 0, 0, new Set(), undefined, undefined, false)).toBeNull()
+    expect(shrineVisitPlan(church, 0, 0, new Set(), undefined, false, false)).toBeNull()
+    const prayer = shrineVisitPlan(church, 0, 0, new Set(), undefined, undefined, false)!
+    expect(prayer.seat).toMatch(/^prayer-/)
+    // With the relic on show, the line still comes first.
+    expect(shrineVisitPlan(church, 0, 0)!.seat).toMatch(/^queue-/)
+    // Once every prayer place is taken, latecomers are still turned away.
+    const seats = new Set(shrineSeats(church.buildings[0], church.site!.door).map(seat => seat.id))
+    expect(shrineVisitPlan(church, 0, 0, seats, undefined, undefined, false)).toBeNull()
   })
 
   it("takes smaller voluntary gifts at the chapel without overspending", () => {

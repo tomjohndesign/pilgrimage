@@ -32,8 +32,13 @@ export function shrineQueuePlaces(map: GameMap): number {
 }
 
 /** Reserve a place in the line for the relic or a private prayer spot. Companies
- * are broken apart at the enclave: every member lines up as a single visitor. */
-export function shrineVisitPlan(map: GameMap, visitor: number, visits: number, occupied: ReadonlySet<string> = new Set(), from?: TilePos, prayer = false, relicShown = true) {
+ * are broken apart at the enclave: every member lines up as a single visitor.
+ * `prayer` asks for one or the other; left open, a visitor the line cannot take
+ * just now (no keeper showing the relic, or the line full) kneels in a free
+ * prayer place in the church's nave instead. The chapel has no prayer floor. */
+export function shrineVisitPlan(map: GameMap, visitor: number, visits: number, occupied: ReadonlySet<string> = new Set(), from?: TilePos, prayer?: boolean, relicShown = true): { seat: string; route: TilePos[] } | null {
+  if (prayer === undefined) return shrineVisitPlan(map, visitor, visits, occupied, from, false, relicShown)
+    ?? shrineVisitPlan(map, visitor, visits, occupied, from, true, relicShown)
   const site = map.site
   const shrine = map.buildings.find(b => b.id === site?.hovelId)
   if (!site || !shrine || !isComplete(shrine)) return null

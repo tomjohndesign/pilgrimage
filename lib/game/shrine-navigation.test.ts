@@ -77,7 +77,10 @@ describe("church circulation", () => {
     const inside = new Set(Array.from({ length: stations.queueCapacity }, (_, i) => `queue-${i}`))
     expect(shrineQueuePlaces(map)).toBeGreaterThan(stations.queueCapacity)
     expect(shrineVisitPlan(map, 0, 0, inside)?.seat).toBe(`queue-${stations.queueCapacity}`)
-    expect(shrineVisitPlan(map, 0, 0, new Set(Array.from({ length: shrineQueuePlaces(map) }, (_, i) => `queue-${i}`)))).toBeNull()
+    const full = new Set(Array.from({ length: shrineQueuePlaces(map) }, (_, i) => `queue-${i}`))
+    expect(shrineVisitPlan(map, 0, 0, full, undefined, false)).toBeNull()
+    // Past a full line, the nave's prayer places still take visitors.
+    expect(shrineVisitPlan(map, 0, 0, full)?.seat).toMatch(/^prayer-/)
   })
 
   it.each([0, 1, 2, 3])("keeps every altar position reachable without crossing the altar (view %i)", direction => {
