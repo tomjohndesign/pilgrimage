@@ -191,7 +191,8 @@ export default function GameSpecsPage() {
         <p className="mt-3">
           Defaults range from ×{r.drawBase} at zero renown to ×{r.drawBase + r.drawBonus} at{" "}
           {r.drawCap} renown. Relic interest rises linearly from 0 to 100% across draw scores{" "}
-          {r.turnAsideDraw - 25}–{r.turnAsideDraw + 25}. Faith attraction is p × (0.5 + 0.5 × relic interest),
+          {r.turnAsideDraw - 25}–{r.turnAsideDraw + 25}. Faith attraction is p × (f + (1 − f) × relic interest),
+          where the building’s faith draw f is 0.5 at the chapel and {r.churchFaithDraw} once the church is finished,
           contributing to a visit chance of 0.1 + 0.9 × faith attraction. Piety scales attraction smoothly
           across its full range, with no cutoff. Let q = (clamp(renown, 0, draw cap) ÷ draw cap)².
         </p>
@@ -207,7 +208,8 @@ export default function GameSpecsPage() {
           Additional crosses do not stack this chance. For an ordinary visit chance p, the combined
           chance is p + (1 − p) × 0.05. The HUD forecasts the combined chance, while actual visits
           require a clear route and an available queue or prayer place. The keeper reveals the veiled relic
-          beneath the altar to one visitor at a time; other visitors may pray on the open floor.
+          beneath the altar to one visitor at a time. In the church, a visitor the line cannot take, because no
+          keeper is showing the relic or the line is full, prays on the open floor instead; the chapel has no prayer floor.
           Higher renown does not increase the road’s traveler count or spawn new archetypes.
         </p>
         <p className="mt-3">

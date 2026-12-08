@@ -6,6 +6,8 @@ import { buildingApproaches } from "./building-rotation"
 import { settlementRoute, shrineRoadHead } from "./settlement-route"
 import { isChapel } from "./shrine-layout"
 import type { Settlement } from "./settlement"
+import { DEFAULT_BALANCE, type GameBalance } from "./balance"
+import { CHAPEL_FAITH_DRAW } from "./relic"
 
 export const CHURCH_COST = { gold: 120, wood: 80 }
 export const CHURCH_FOOTPRINT = { w: 3, d: 5 } as const
@@ -21,6 +23,12 @@ export const shrineMonkCapacity = (map: GameMap) => {
 export const shrineDonationMultiplier = (map: GameMap) => {
   const building = shrine(map)
   return building && (isChapel(building) || !isComplete(building)) ? .5 : 1
+}
+/** A finished church draws the faithful in its own right; the chapel and the
+ * works in progress keep the chapel's modest pull. */
+export const shrineFaithDraw = (map: GameMap, balance: GameBalance = DEFAULT_BALANCE) => {
+  const building = shrine(map)
+  return building?.buildType === "church" && isComplete(building) ? balance.rules.churchFaithDraw : CHAPEL_FAITH_DRAW
 }
 export const shrineBuildingRenown = (map: GameMap, base: number) => {
   const building = shrine(map)

@@ -131,6 +131,9 @@ export const VISIT_DRAW_FLOOR = DEFAULT_BALANCE.rules.turnAsideDraw - 25
 export const VISIT_DRAW_CEILING = DEFAULT_BALANCE.rules.turnAsideDraw + 25
 export const TURN_ASIDE_DRAW = (VISIT_DRAW_FLOOR + VISIT_DRAW_CEILING) / 2
 
+/** The modest chapel draws half a traveler's piety before the relic adds its pull. */
+export const CHAPEL_FAITH_DRAW = 0.5
+
 /** Word of mouth grows slowly while the shrine is still barely known. */
 function reputationModifier(shrineRenown: number, balance: GameBalance): number {
   return Math.min(1, Math.max(0, shrineRenown) / balance.rules.drawCap) ** 2
@@ -147,15 +150,18 @@ export function hospitalityNeedThreshold(shrineRenown: number, balance: GameBala
  * urgent needs can raise that chance. Renown broadens those motives, but never creates a motive by itself.
  * Evangelism gives those who decline one independent second chance. The sim
  * rolls each decision separately (see sim.ts); the HUD rounds their combined chance.
+ * `faithDraw` is the building's own pull on the faithful (see shrineFaithDraw):
+ * half of piety at the chapel, more once a proper church stands.
  */
-export function visitChance(who: TravelerAttributes, stats: RelicStats, shrineRenown = 0, balance: GameBalance = DEFAULT_BALANCE, evangelism = 0, calling?: Traveler["type"]["id"]): number {
+export function visitChance(who: TravelerAttributes, stats: RelicStats, shrineRenown = 0, balance: GameBalance = DEFAULT_BALANCE, evangelism = 0, calling?: Traveler["type"]["id"], faithDraw = CHAPEL_FAITH_DRAW): number {
   const draw = relicDraw(who, stats, shrineRenown, balance)
   const r = balance.rules
   const reputation = reputationModifier(shrineRenown, balance)
   const piety = Math.max(0, Math.min(1, who.piety / 100))
   const relicInterest = Math.max(0, Math.min(1, (draw - (r.turnAsideDraw - 25)) / 50))
-  // Faith itself is a reason to visit a modest church; the relic adds to it.
-  const devotion = piety * (0.5 + 0.5 * relicInterest)
+  // Faith itself is a reason to visit a church; the relic fills the remainder.
+  const faith = Math.max(0, Math.min(1, faithDraw))
+  const devotion = piety * (faith + (1 - faith) * relicInterest)
   // Tired travelers can camp along their own route. Only food and water create
   // hospitality draw; neither a job vacancy nor renown alone is a destination.
   const need = Math.min(who.hunger, who.thirst)

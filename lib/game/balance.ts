@@ -461,6 +461,11 @@ export const RULE_FIELDS = [
     step: 1,
   },
   {
+    key: "churchFaithDraw", group: "Traveler attraction", label: "Church faith draw",
+    description: "Share of a traveler’s piety that draws them to a finished church before the relic adds its own pull. The chapel draws 0.5; relic interest fills the rest of the way to full piety.",
+    default: 0.8, min: 0.5, max: 1, step: 0.01,
+  },
+  {
     key: "hospitalityNeedThreshold", group: "Traveler attraction", label: "Food or water threshold at zero renown",
     description: "Only fullness or hydration below this level draws a hospitality visit. Renown raises the threshold toward 60, scaled by the square of renown / draw cap. Tiredness alone does not attract visitors.",
     default: 20, min: 1, max: 60, step: 1,
@@ -714,6 +719,7 @@ export function importBalance(json: string): ReturnType<typeof validateBalance> 
         employedHireChance: DEFAULT_BALANCE.rules.employedHireChance,
         dailyWage: DEFAULT_BALANCE.rules.dailyWage,
         hearthHours: DEFAULT_BALANCE.rules.hearthHours,
+        churchFaithDraw: DEFAULT_BALANCE.rules.churchFaithDraw,
         ...rules,
         // Adopt slower defaults in old saves without overwriting custom rates.
         ...((version < 4 && rules.hungerDecay === 12.5 || version < 5 && rules.hungerDecay === 3 || version < 7 && rules.hungerDecay === 1.5) ? { hungerDecay: DEFAULT_BALANCE.rules.hungerDecay } : {}),
